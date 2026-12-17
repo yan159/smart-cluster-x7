@@ -84,6 +84,9 @@ function watch(builders, receive) {
             if (closed) remove();
             else unsubscribe.push(remove);
         }).catch(() => {});
+        // On ID7 the gearbox and BasicDataSet fields only send notifications.
+        // Some SDK wrappers still expose a getter even if the unit has none.
+        if (name !== 'statusCarSpeed2' && name !== 'statusEngineTemperature') return;
         if (typeof field.getValue !== 'function') return;
         // A delayed read must never override a newer notification or revive stale data.
         async function poll() {

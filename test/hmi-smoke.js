@@ -54,8 +54,10 @@ const builders = {
         };
         const attrs = manifest.proxies[iface].attributes;
         Object.keys(attrs).forEach(k => {
-            assert.strictEqual(attrs[k], 'rs');
-            proxy[k] = { subscribe() {}, getValue: () => Promise.resolve(data[k]) };
+            const eventOnly = ['statusGearboxDrive', 'DataPowerTrain2', 'basicDataSet'].includes(k);
+            assert.strictEqual(attrs[k], eventOnly ? 's' : 'rs');
+            proxy[k] = eventOnly ? { subscribe(cb) { cb(data[k]); } } :
+                { subscribe() {}, getValue: () => Promise.resolve(data[k]) };
         });
         return proxy;
     }

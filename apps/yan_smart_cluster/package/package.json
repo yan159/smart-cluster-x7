@@ -1,6 +1,6 @@
 {
   "name": "yan_smart_cluster",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Тест температур на карте Maps on Cluster в положении P. Только iDrive 7.",
   "main": "javascript/runner.js",
   "oapAppSettings": {

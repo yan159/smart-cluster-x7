@@ -123,13 +123,56 @@ for (const why of ['speed', 'selector', 'stale', 'timeout', 'disconnect', 'cance
     });
 }
 
-test('A late getter cannot overwrite a gear notification', async t => {
+test('ID7 only subscribes to the three fields without getters, even with generic SDK wrappers', async t => {
+    const fields = ['statusGearboxDrive', 'DataPowerTrain2', 'basicDataSet'];
+    const expected = {
+        'de.bmw.infrastructure.VehicleInformation': { statusGearboxDrive: 's', DataPowerTrain2: 's' },
+        'de.bmw.infrastructure.analytics.BasicDataSet': { basicDataSet: 's' },
+        'de.bmw.infotainment.vehicle.Vehicle2': { statusCarSpeed2: 'rs' },
+        'de.bmw.infotainment.vehicle.CDS': { statusEngineTemperature: 'rs' }
+    };
+    const manifest = require('../apps/yan_smart_cluster/package/manifest.json');
+    for (const [iface, attrs] of Object.entries(expected)) {
+        assert.deepEqual(manifest.proxies[iface].attributes, attrs);
+    }
+    const events = {}, getters = [], r = new Readings();
+    const close = watch({
+        async buildTypedProxy(iface) {
+            const p = { init() {}, waitUntilAvailable() {}, shutdown() {} };
+            for (const key of Object.keys(expected[iface])) {
+                p[key] = {
+                    subscribe(cb) { events[key] = cb; },
+                    getValue() { getters.push(key); return new Promise(() => {}); }
+                };
+            }
+            return p;
+        }
+    }, (key, data) => r.receive(key, data, 0));
+    t.after(close);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(getters.sort(), ['statusCarSpeed2', 'statusEngineTemperature']);
+    for (const field of fields) assert.equal(typeof events[field], 'function');
+    events.statusCarSpeed2({ speedVehicleCentreOfGravity: 0 });
+    assert.equal(r.read(0).ready, false);
+    events.DataPowerTrain2({ statusGearSelectionDrive: 3 });
+    assert.equal(r.read(0).ready, true);
+    events.statusGearboxDrive({ statusActualStageDrive: 'D' });
+    assert.equal(r.read(0).ready, false);
+    events.basicDataSet({ valueTemperatureTransmissionOil: 80 });
+    events.basicDataSet({ valueTemperatureTransmissionOil: 81 });
+    assert.equal(r.read(0).atf, 33);
+    close();
+    events.statusGearboxDrive({ statusActualStageDrive: 'P' });
+    assert.equal(r.read(0).ready, false);
+});
+
+test('A late getter cannot overwrite a speed notification', async t => {
     let notify, answer;
     const samples = [];
     const close = watch({
         buildTypedProxy: async () => ({
             init() {}, waitUntilAvailable() {}, shutdown() {},
-            statusGearboxDrive: {
+            statusCarSpeed2: {
                 subscribe(cb) { notify = cb; },
                 getValue() { return new Promise(r => { answer = r; }); }
             }
@@ -137,12 +180,12 @@ test('A late getter cannot overwrite a gear notification', async t => {
     }, (field,v) => samples.push(v));
     t.after(close);
     await new Promise(r => setImmediate(r));
-    notify('D');
-    answer('P');
+    notify(64);
+    answer(0);
     await new Promise(r => setImmediate(r));
     close();
-    notify('P');
-    assert.deepEqual(samples, ['D']);
+    notify(0);
+    assert.deepEqual(samples, [64]);
 });
 
 const map = 'target map: slot 0x100 scene 0x10004f0 1088x480: shown (ours)\n';

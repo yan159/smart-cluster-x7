@@ -69,8 +69,8 @@
         "1"
       ],
       "attributes": {
-        "statusGearboxDrive": "rs",
-        "DataPowerTrain2": "rs"
+        "statusGearboxDrive": "s",
+        "DataPowerTrain2": "s"
       }
     },
     "de.bmw.infotainment.vehicle.Vehicle2": {
@@ -94,7 +94,7 @@
         "1"
       ],
       "attributes": {
-        "basicDataSet": "rs"
+        "basicDataSet": "s"
       }
     }
   },
