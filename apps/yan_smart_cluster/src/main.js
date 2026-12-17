@@ -21,11 +21,18 @@ class SmartCluster extends OnlineApp {
         // The manager restarts autostart apps on exit. Stay idle on a failed startup.
         this.on('appStatusProxyReady', () => this.activeX7());
         this.on('initialized', () => this.setupX7().catch(() => this.idleX7()));
-        this.on('entryPointExecute', id => this.openX7(id).catch(() => this.hideX7()));
-        this.on('changeVisibility', ev => {
-            if (ev && ev.visible !== undefined && !yes(ev.visible)) this.hideX7();
+        this.on('entryPointExecute', id => {
+            if (!this.readyX7) this.pendingEntryX7 = id;
+            else this.openX7(id).catch(() => {});
         });
-        this.on('error', () => { this.x7.disable(); this.hideX7(); });
+        this.on('changeVisibility', ev => {
+            if (!ev || ev.visible === undefined) return;
+            if (yes(ev.visible)) this.showX7();
+            else this.hideX7();
+        });
+        this.on('error', () => {
+            if (!this.endingX7 && this.x7.stopWatch) this.x7.disable('Ошибка iDrive. Включите повторно');
+        });
         this.on('shutdown', () => this.exitX7());
     }
 
@@ -60,20 +67,24 @@ class SmartCluster extends OnlineApp {
             const component = ui.getByName(name);
             this.cells[name] = component;
             if (name === 'status' || name === 'park' || name === 'saved') return;
-            if (component.getId) ids[component.getId()] = name;
             component.on('action', () => this.pressX7(name));
+            try {
+                const id = Number(component.getId());
+                if (Number.isInteger(id)) ids[id] = name;
+            } catch (_) { /* The component action still works without a raw event ID. */ }
         });
         ui.on('userEvent', e => {
-            if (e && e.eventType === 'ACTION' && ids[e.sourceId]) this.pressX7(ids[e.sourceId]);
+            if (e && e.eventType === 'ACTION' && ids[Number(e.sourceId)]) this.pressX7(ids[Number(e.sourceId)]);
         });
         state.on('visible', e => {
             if (e && yes(e.visible)) this.showX7();
             else this.hideX7();
         });
         ui.on('applicationStackChanged', stack => {
-            if (stack && Object.keys(stack).length && !Object.prototype.hasOwnProperty.call(stack, 'ROOT_APP')) {
-                this.hideX7();
-            }
+            if (!stack || typeof stack !== 'object' || !Object.keys(stack).length) return;
+            // On return iDrive may send only the restored stack, without another page event.
+            if (Object.prototype.hasOwnProperty.call(stack, 'ROOT_APP')) this.showX7();
+            else this.hideX7();
         });
         ui.on('restoreHmi', () => {
             this.written = {};
@@ -93,7 +104,9 @@ class SmartCluster extends OnlineApp {
         this.readyX7 = true;
         if (active || this.foregroundX7) this.showX7();
         const last = this.getLastExecutedEntryPointUuid && this.getLastExecutedEntryPointUuid();
-        if (active && last) await this.openX7(last);
+        const tapped = this.pendingEntryX7;
+        this.pendingEntryX7 = null;
+        if (tapped || (active && last)) await this.openX7(tapped || last).catch(() => {});
     }
 
     async openX7(id) {
@@ -107,7 +120,11 @@ class SmartCluster extends OnlineApp {
         this.foregroundX7 = true;
         if (!this.readyX7 || this.reportedX7) return;
         this.reportedX7 = true;
-        Promise.all([this.registerActive(), this.registerHmiVisible()]).catch(() => this.hideX7());
+        // Reporting visibility is best effort. A late rejection cannot hide a newer screen.
+        this.activeX7();
+        Promise.resolve().then(() => {
+            if (this.reportedX7 && !this.endingX7) return this.registerHmiVisible();
+        }).catch(() => {});
         this.written = {};
         this.x7.check();
     }
@@ -122,9 +139,15 @@ class SmartCluster extends OnlineApp {
 
     pressX7(name) {
         const time = clock();
-        if (!this.readyX7 || !this.foregroundX7 || time - this.presses[name] < 300) return;
+        if (!this.readyX7 || this.endingX7 || time - this.presses[name] < 300) return;
         this.presses[name] = time;
-        this.x7.press(name);
+        // Only a bound control's explicit ACTION reaches here. It can precede visibility.
+        if (!this.foregroundX7) this.showX7();
+        try {
+            this.x7.press(name);
+        } catch (_) {
+            this.x7.disable('Ошибка запуска. Включите повторно');
+        }
     }
 
     paint(view) {
@@ -132,8 +155,13 @@ class SmartCluster extends OnlineApp {
         keys.forEach(name => {
             if (view[name] === this.written[name]) return;
             this.written[name] = view[name];
-            Promise.resolve().then(() => this.cells[name].setValue(0, 'Text', view[name], 'Text'))
-                .catch(() => { delete this.written[name]; });
+            const written = this.written;
+            Promise.resolve().then(() => {
+                if (written !== this.written || written[name] !== view[name] || !this.foregroundX7) return;
+                return this.cells[name].setValue(0, 'Text', view[name], 'Text');
+            }).catch(() => {
+                if (written[name] === view[name]) delete written[name];
+            });
         });
     }
 

@@ -1,7 +1,7 @@
 {
   "name": "yan_smart_cluster",
-  "version": "0.8.0",
-  "description": "Крупные температуры до карты, затем виджеты Maps on Cluster. iDrive 7.",
+  "version": "0.8.1",
+  "description": "Исправлено включение виджетов в меню iDrive 7. Прогрев и Maps on Cluster.",
   "main": "javascript/runner.js",
   "oapAppSettings": {
     "maxDiskUsage": 5242880,

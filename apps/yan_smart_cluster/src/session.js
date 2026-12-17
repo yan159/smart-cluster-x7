@@ -63,8 +63,8 @@ class Session {
         if (close) close();
     }
 
-    disable() {
-        this.stop('');
+    disable(reason) {
+        this.stop(reason || '');
         this.watchId++;
         clearInterval(this.interval);
         if (this.stopWatch) this.stopWatch();
@@ -148,7 +148,7 @@ class Session {
         this.lastPaint = now;
         const speed = data.kmh === null ? '?' : data.kmh === 0 ? '0' : '>0';
         const first = items[0];
-        let status = 'Виджеты выключены';
+        let status = this.note || 'Виджеты выключены';
         if (this.stopWatch) {
             if (data.gear === '?' || data.kmh === null) status = 'Ожидание данных автомобиля';
             else if (!data.ready && data.gear !== 'D') status = 'Показ при стоянке в P или в D';
@@ -162,7 +162,7 @@ class Session {
         const view = {
             master: this.stopWatch ? 'Выключить Smart Cluster' : 'Включить Smart Cluster',
             status,
-            park: this.stopWatch ? 'Селектор ' + data.gear + '     Скорость ' + speed + ' км/ч' : 'Настройки доступны на стоянке',
+            park: this.stopWatch ? 'Селектор ' + data.gear + '     Скорость ' + speed + ' км/ч' : 'Для запуска нажмите первую строку',
             summary: this.summaryOpen ? this.model.trip.summary() : 'Сводка поездки в D' +
                 (data.ready ? '' : '    доступна в P'),
             speedSource: 'Средняя скорость    ' + (this.p.speedSource === 'drive' ? 'За поездку в D' : 'БК 1'),

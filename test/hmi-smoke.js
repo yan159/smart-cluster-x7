@@ -88,6 +88,7 @@ async function smoke() {
         'oap-sdk/src/someip/someipBuilders': builders
     };
     const boot = () => {
+        Object.keys(cells).forEach(name => cells[name].removeAllListeners());
         new Function('require',code)(name => imports[name] || require(path.join(root,'src',name)));
         app.x7.service.start = (rows, fail, shown) => {
             layers++;
@@ -107,10 +108,23 @@ async function smoke() {
         if (component.type !== 'title') assert.ok(values[component.name],component.name);
         if (component.type === 'button') assert.strictEqual(cells[component.name].listenerCount('action'),1);
     }
+    // Returning from a popup can restore only the stack, without a new visible event.
+    app.rhmiApplication.emit('applicationStackChanged',{ROOT_APP:[1]});
+    app.rhmiApplication.emit('applicationStackChanged',{OVERLAY:[3]});
+    app.rhmiApplication.emit('applicationStackChanged',{ROOT_APP:[1]});
+    await tick();
+    assert.strictEqual(app.foregroundX7,true);
+    app.emit('changeVisibility',{visible:false});
+    app.registerHmiVisible = () => Promise.reject(new Error('status reporting unavailable'));
+    app.emit('changeVisibility',{visible:true});
+    await settle();
+    assert.strictEqual(app.foregroundX7,true);
+    app.emit('changeVisibility',{visible:false});
     cells.master.emit('action');
     app.rhmiApplication.emit('userEvent',{ eventType:'ACTION',sourceId:cells.master.getId() });
     await tick();
     await tick();
+    assert.strictEqual(values.master,'Выключить Smart Cluster');
     assert.strictEqual(count,7);
     app.x7.check();
     await tick();
@@ -161,6 +175,32 @@ async function smoke() {
     assert.strictEqual(count,0);
     assert.strictEqual(layers,0);
     assert.strictEqual(app.x7.interval,undefined);
+
+    // The tile may be tapped before background initialization has finished.
+    headless = false;
+    opened = null;
+    boot();
+    app.emit('entryPointExecute',uuid);
+    await settle();
+    assert.strictEqual(opened,uuid);
+    assert.strictEqual(count,0);
+    assert.ok(values.park.includes('первую строку'));
+    app.emit('changeVisibility',{visible:0});
+    app.rhmiApplication.emit('userEvent',{eventType:'ACTION',sourceId:'011'});
+    await settle();
+    assert.strictEqual(values.master,'Выключить Smart Cluster');
+    assert.strictEqual(count,7);
+    app.emit('error',new Error('service lost'));
+    await settle();
+    assert.strictEqual(count,0);
+    assert.strictEqual(layers,0);
+    assert.ok(values.status.includes('Ошибка iDrive'));
+    assert.strictEqual(values.master,'Включить Smart Cluster');
+    app.endingX7 = true;
+    app.presses = {};
+    cells.master.emit('action');
+    await settle();
+    assert.strictEqual(count,0);
     console.log('RHMI, autostart and persisted OFF OK',process.version);
 }
 smoke().catch(e => { console.error(e); process.exit(1); });
