@@ -60,7 +60,7 @@ function draw(items, size, boxHeight) {
     function drawCard(item, x) {
         const [key, label, level, style, night] = item;
         const tone = color => night ? color.map(v => Math.round(v * 0.62)) : color;
-        const plain = style === 'city' || style === 'highway';
+        const plain = style === 'city' || style === 'highway' || style === 'travel';
         const white = tone([250,252,255]), silver = tone([214,230,244]);
         const heat = Math.max(0, Math.min(1, (level-0.45)/0.55));
         const accent = tone(style === 'sport' ? [255,74,55] :
@@ -76,6 +76,11 @@ function draw(items, size, boxHeight) {
             }
         } else {
             mask('card', x+2, 1);
+            if (key === 'REST') {
+                mask('REST',x+18,6,tone([255,194,80]));
+                mask('break',x+56,11,white);
+                return;
+            }
             if (key === 'WARM') {
                 mask('H2O',x+19,6,accent);
                 mask('warmDone',x+59,11,accent);
@@ -83,7 +88,7 @@ function draw(items, size, boxHeight) {
             }
             mask(key, x+11, plain ? 6 : 4, plain ? tone([143,214,252]) : white);
         }
-        const parts = /^(-?[0-9.]+)(.*)$/.exec(label);
+        const parts = /^(-?[0-9.:]+)(.*)$/.exec(label);
         const digits = Array.from(parts[1], c => (large ? '54' : '29')+c);
         const unit = Array.from(parts[2], c => (large ? '26' : '18')+c);
         const len = digits.concat(unit).reduce((n,k) => n + index[k][1], 0) + 4;

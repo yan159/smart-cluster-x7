@@ -8,6 +8,9 @@ class Trip {
 
     reset() {
         this.elapsed = 0;
+        this.moving = 0;
+        this.stopped = 0;
+        this.reminderUntil = -1;
         this.km = 0;
         this.previous = null;
         this.parked = false;
@@ -17,7 +20,7 @@ class Trip {
         this.curve = [];
     }
 
-    update(data) {
+    update(data, rest) {
         const at = data.time.kmh, speed = data.kmh;
         if (data.ready) {
             this.parked = true;
@@ -54,10 +57,35 @@ class Trip {
             }
             if (dt > 0 && dt < 2500) {
                 this.elapsed += dt;
+                if (speed > 0 && this.previous.speed > 0) {
+                    this.stopped = 0;
+                    const period = Number(rest)*60000;
+                    const before = this.moving;
+                    this.moving += dt;
+                    if (period > 0 && Math.floor(before/period) < Math.floor(this.moving/period)) {
+                        this.reminderUntil = at+8000;
+                    }
+                } else {
+                    this.stopped += dt;
+                    if (this.stopped >= 900000) this.moving = 0;
+                }
                 this.km += (speed + this.previous.speed) * dt / 7200000;
             } else this.partial = true;
         }
         this.previous = { at, speed };
+    }
+
+    duration(ms) {
+        const min = Math.floor(ms/60000);
+        return Math.floor(min/60) + ':' + ('0'+min%60).slice(-2);
+    }
+
+    remaining(range) {
+        if (this.partial || this.elapsed < 300000 || !Number.isFinite(range) || range <= 0) return null;
+        const speed = this.km*3600000/this.elapsed;
+        if (speed < 10 || speed > 330) return null;
+        const ms = range*3600000/speed;
+        return ms >= 60000 && ms < 360000000 ? ms : null;
     }
 
     graph(now) {

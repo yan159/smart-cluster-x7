@@ -653,3 +653,29 @@ test('Sport trend has thirty one-second bins, gaps stay empty and trip peaks res
     sportInputs(h);
     assert.equal(h.read('map').find(row=>row[0]==='POWER')[6],undefined);
 });
+
+test('Travel measures D distance and time, estimates range time only after five good minutes', () => {
+    const m = new Model(), p = profile.normalize({enabled:true,base:'travel',rest:'60'});
+    const step = (sec,speed=72) => {
+        const data = {gear:'D',kmh:speed,range:360,time:{gear:sec*1000,kmh:sec*1000,trip:0,range:sec*1000}};
+        m.update(data,p);
+        return m.auto(data,p);
+    };
+    const strip = require('../apps/yan_smart_cluster/src/strip');
+    for (let i=0;i<300;i++) assert.ok(step(i).length<3);
+    const cards = step(300);
+    assert.deepEqual(cards.map(row=>row[1]),['6.0km','0:05','5:00']);
+    assert.ok(strip.draw(cards,444).length);
+    p.endurance = false;
+    assert.equal(step(301).length,2);
+    for (let i=302;i<3600;i++) step(i);
+    const message = step(3600);
+    assert.equal(message[0][0],'REST');
+    assert.ok(strip.draw(message,444).length);
+    for (let i=3601;i<=3608;i++) step(i);
+    assert.equal(step(3609)[0][0],'DIST');
+    for (let i=3610;i<=4510;i++) step(i,0);
+    assert.equal(m.trip.moving,0);
+    assert.deepEqual(step(4520),[]);
+    assert.equal(m.trip.remaining(200),null);
+});

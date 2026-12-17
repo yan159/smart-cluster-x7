@@ -15,7 +15,7 @@ session = app/'src/session.js'
 code, n = re.subn(r"const version = '[0-9.]+';",f"const version = '{version}';",session.read_text())
 assert n == 1
 session.write_text(code)
-description = 'Sport Pro, пики и график мощности за 30 секунд. Тест для iDrive 7.'
+description = 'Путешествие, время по запасу хода и напоминание об отдыхе. Тест для iDrive 7.'
 rows = [
     ('master','Включить Smart Cluster'), ('status','Загрузка Smart Cluster ' + version),
     ('park','Подождите запуска меню'),
@@ -30,6 +30,7 @@ rows = [
     ('units','Единицы мощности'), ('night','Затемнение ночью'),
     ('base','Обычный вид'), ('city','Город'), ('cityCounter','Счетчик города'), ('speedSource','Источник скорости'), ('avg','Средняя скорость'), ('fuel','Расход в городе'),
     ('highway','Трасса'), ('highwayFuel','Расход на трассе'), ('range','Запас хода'), ('switching','Автопереход на трассу'),
+    ('endurance','Время по запасу хода'), ('rest','Напомнить об отдыхе'), ('driving','В движении с перерыва'),
     ('saved','Настройки'), ('reset','Сбросить настройки')
 ]
 
@@ -71,7 +72,7 @@ doc = read(ui/'uiDescription.json')
 state = doc['containers']['1']
 state['components'] = {'10': state['components']['10']}
 for i,(name,label) in enumerate(rows,11):
-    kind = 'label' if name in ('status','park','saved','warmInfo','peaks') else 'button'
+    kind = 'label' if name in ('status','park','saved','warmInfo','peaks','driving') else 'button'
     focus = 0 if kind=='label' else 3
     elem = ET.SubElement(group,'component',id=str(i),type=kind,widget='LT_'+kind.title()+'_1Row')
     ET.SubElement(elem,'property',id='2',value='1')

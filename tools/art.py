@@ -84,6 +84,24 @@ def icon(key):
         line((6,26),(6,5),(18,5),(18,26))
         line((7,14),(18,14),(21,16),(21,22),(23,24),(26,23),(26,10),(22,6))
         line((23,8),(23,12),(26,12))
+    if key == 'TIME':
+        circle(15,15,11)
+        line((15,7),(15,15),(21,18))
+    if key == 'DIST':
+        circle(6,21,3)
+        circle(24,8,3)
+        line((9,21),(20,21),(22,18),(20,15),(10,15),(8,11),(10,8),(21,8))
+    if key == 'ENDURANCE':
+        line((4,23),(4,6),(15,6),(15,13))
+        line((6,11),(13,11))
+        circle(19,19,8)
+        line((19,14),(19,19),(23,21))
+    if key == 'REST':
+        line((4,12),(6,23),(18,23),(20,12),(4,12))
+        line((21,13),(26,13),(26,18),(20,19))
+        line((2,26),(24,26))
+        for x in (8,13,18):
+            line((x,8),(x-1,6),(x,3))
     if key == 'RANGE':
         line((3,27),(10,4))
         line((27,27),(20,4))
@@ -101,14 +119,15 @@ def caption(key, label, size):
     save(key,img)
 
 
+caption('break','BREAK',21)
 caption('warmDone','WARM',21)
 caption('minutes','min',16)
 caption('about','~',18)
 card('card',144,40)
 card('big',190,118)
-for key in ['OIL','H2O','ATF','POWER','TORQUE','BOOST','SPEED','FUEL','RANGE']:
+for key in ['OIL','H2O','ATF','POWER','TORQUE','BOOST','SPEED','FUEL','RANGE','DIST','TIME','ENDURANCE','REST']:
     icon(key)
-for size, chars in [(54,'0123456789-'), (26,'°C'), (29, '0123456789-.'), (18,'°CkWPSNmbar/hLl0123456789')]:
+for size, chars in [(54,'0123456789-'), (26,'°C'), (29, '0123456789-.:'), (18,'°CkWPSNmbar/hLl0123456789')]:
     font=ImageFont.truetype(sys.argv[1], size*S)
     for char in dict.fromkeys(chars):
         w=math.ceil(font.getlength(char)/S)

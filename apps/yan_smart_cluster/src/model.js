@@ -19,7 +19,7 @@ class Model {
 
     // Time above threshold advances only with new samples, never on a UI tick.
     update(data, p) {
-        if (p.enabled) this.trip.update(data);
+        if (p.enabled) this.trip.update(data,p.rest);
         this.updateRoad(data,p);
         for (const key of Object.keys(limits)) {
             const t = data[key], at = data.time[key], limit = p[key+'Limit'];
@@ -104,6 +104,13 @@ class Model {
             const value = this.counter(data,source).fuel;
             if (data.time.trip >= this.since && Number.isFinite(value)) push('FUEL', value.toFixed(1)+'L/100');
         };
+        if (mode === 'travel' && data.gear === 'D' && this.trip.km > 0 && !this.trip.partial) {
+            const trip = this.trip;
+            if (trip.km < 9999) push('DIST',trip.km.toFixed(trip.km < 100 ? 1 : 0)+'km');
+            if (trip.elapsed < 360000000) push('TIME',trip.duration(trip.elapsed));
+            const remaining = trip.remaining(data.range);
+            if (p.endurance && remaining && data.time.range >= this.since) push('ENDURANCE',trip.duration(remaining));
+        }
         if (mode === 'city' && p.city) {
             const local = p.speedSource === 'drive';
             const speed = local ? this.trip.average() : this.counter(data,p.cityCounter).avg;
@@ -154,6 +161,10 @@ class Model {
 
     auto(data, p) {
         if (!p.enabled || (!data.ready && !(data.gear === 'D' && Number.isFinite(data.kmh)))) return [];
+        if (p.rest && p.rest !== 'off' && data.gear === 'D' && data.kmh > 0 &&
+            data.time.kmh < this.trip.reminderUntil) {
+            return [['REST','',1,'travel',p.night && data.night,'top']];
+        }
         const always = p.temperatures === 'always';
         const heating = this.temperatures(data,p,false);
         const temps = always ? this.temperatures(data,p,true) : heating;

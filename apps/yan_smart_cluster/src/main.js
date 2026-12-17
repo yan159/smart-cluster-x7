@@ -5,7 +5,7 @@ const builders = require('oap-sdk/src/someip/someipBuilders');
 const Session = require('./session.js');
 const { clock } = require('./signals.js');
 
-const keys = ['master', 'status', 'park', 'replaceMap', 'summary', 'health', 'layout', 'temperatures', 'oil', 'coolant', 'atf', 'warmInfo', 'oilLimit', 'coolantLimit', 'atfLimit', 'sport', 'boost', 'power', 'torque', 'graph', 'peaks', 'units', 'night', 'base', 'city', 'cityCounter', 'speedSource', 'avg', 'fuel', 'highway', 'highwayFuel', 'range', 'switching', 'saved', 'reset'];
+const keys = ['master', 'status', 'park', 'replaceMap', 'summary', 'health', 'layout', 'temperatures', 'oil', 'coolant', 'atf', 'warmInfo', 'oilLimit', 'coolantLimit', 'atfLimit', 'sport', 'boost', 'power', 'torque', 'graph', 'peaks', 'units', 'night', 'base', 'city', 'cityCounter', 'speedSource', 'avg', 'fuel', 'highway', 'highwayFuel', 'range', 'switching', 'endurance', 'rest', 'driving', 'saved', 'reset'];
 function yes(v) { return v === true || v === 1 || v === 'true' || v === '1'; }
 
 class SmartCluster extends OnlineApp {
@@ -64,7 +64,7 @@ class SmartCluster extends OnlineApp {
         keys.forEach(name => {
             const component = ui.getByName(name);
             this.cells[name] = component;
-            if (name === 'status' || name === 'park' || name === 'saved' || name === 'warmInfo' || name === 'peaks') return;
+            if (name === 'status' || name === 'park' || name === 'saved' || name === 'warmInfo' || name === 'peaks' || name === 'driving') return;
             component.on('action', () => this.pressX7(name));
             try {
                 const id = Number(component.getId());

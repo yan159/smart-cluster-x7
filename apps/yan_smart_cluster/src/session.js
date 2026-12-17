@@ -5,7 +5,7 @@ const render = require('./render.js');
 const profile = require('./profile.js');
 const Model = require('./model.js');
 const health = require('./health.js');
-const version = '1.2.0';
+const version = '1.3.0';
 
 const labels = { oil: 'Масло двигателя', coolant: 'Антифриз', atf: 'Масло АКПП' };
 const on = flag => flag ? 'Вкл' : 'Выкл';
@@ -200,7 +200,7 @@ class Session {
             else if (!data.ready && data.gear !== 'D') status = 'Показ при стоянке в P или в D';
             else if (!first) status = (now < this.retryAt && this.note) || 'Включено. Нет активных показателей';
             else if (this.shown) {
-                const scene = ({sport:'Sport',city:'Город',highway:'Трасса'})[first[3]] || 'Температуры';
+                const scene = ({sport:'Sport',city:'Город',highway:'Трасса',travel:'Путешествие'})[first[3]] || 'Температуры';
                 status = this.shown === 'replacement' ? 'Прогрев вместо карты BMW в P' :
                     this.shown === 'center' ? 'По центру    Температуры' : 'На карте    ' + scene;
             } else status = this.note || 'Ожидание карты';
@@ -227,7 +227,10 @@ class Session {
             peaks: 'Пики в D    ' + (data.ready ? this.model.trip.peakLabel(this.p.units) : 'доступны в P'),
             units: 'Мощность    ' + (this.p.units === 'PS' ? 'л.с.' : 'кВт'),
             night: 'Затемнение ночью    ' + on(this.p.night),
-            base: 'Обычный вид    ' + ({map:'Карта',city:'Город',highway:'Трасса'})[this.p.base],
+            base: 'Обычный вид    ' + ({map:'Карта',city:'Город',highway:'Трасса',travel:'Путешествие'})[this.p.base],
+            endurance: 'Время по запасу хода    ' + on(this.p.endurance),
+            rest: 'Напомнить об отдыхе    ' + (this.p.rest === 'off' ? 'Выкл' : this.p.rest+' мин'),
+            driving: 'В движении с перерыва    ' + this.model.trip.duration(this.model.trip.moving),
             city: 'Город    ' + on(this.p.city),
             highway: 'Трасса    ' + on(this.p.highway),
             switching: 'Автопереход на трассу    ' + on(this.p.switching),
