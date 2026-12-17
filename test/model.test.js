@@ -783,3 +783,59 @@ test('A missing sensor during the completion notice cancels it, as does a late c
     assert.equal(step(6100,null),false);
     assert.equal(step(6200,82,30),false);
 });
+
+test('Litres in the tank use the existing range message and never substitute a fuel estimate', () => {
+    const r = new Readings();
+    const read = (t,fuel) => {
+        r.receive('statusRangeTankStatus',{range:512,fluidLevelFuelTank:fuel},t);
+        return r.read(t);
+    };
+    for (const bad of [null,undefined,'42',42.5,-1,101,254,255,65535]) {
+        const d = read(10,bad);
+        assert.equal(d.tank,null);
+        assert.equal(d.range,512);
+    }
+    for (const litres of [0,1,42,80]) assert.equal(read(20,litres).tank,litres);
+    r.receive('statusRangeTankStatus',{fluidLevelFuelTank:48},30);
+    assert.equal(r.read(31).tank,48);
+    assert.equal(r.read(31).range,null);
+    assert.equal(r.read(2530).tank,null);
+});
+
+test('Tank widget is optional, independently positioned, parked to edit, and shares the trip row', t => {
+    const h = rig(t);
+    const strip = require('../apps/yan_smart_cluster/src/strip');
+    const status = {range:512,fluidLevelFuelTank:47};
+    h.add('statusRangeTankStatus',status);
+    h.add('statusBordcomputerAverage',{speedAverage1BC1:401,consumptionAverage1BC1:85,
+        statusUnitOfMeasurementSpeedBC:1,statusUnitOfMeasurementConsumptionBC:1});
+    h.s.press('city');
+    h.s.press('base');
+    assert.deepEqual(h.read('map').map(x=>x[0]),['SPEED','FUEL']);
+    for(let i=0;i<10;i++) h.s.press('health');
+    assert.match(h.view.health,/512 км +В баке 47 л/);
+    h.s.press('tank');
+    assert.match(h.view.tank,/47 л/);
+    assert.deepEqual(h.read('map').map(x=>x[1]),['40km/h','8.5L/100','47L']);
+    h.s.press('base');
+    h.s.press('highway');
+    h.s.press('highwayFuel');
+    h.s.editor.widget = 'TANK';
+    h.s.press('position');
+    h.drive('D',45);
+    h.s.press('tank');
+    assert.equal(h.s.p.tank,true);
+    const rows = h.read('map');
+    assert.deepEqual(rows.map(x=>x[1]),['8.5L/100','512km','47L']);
+    const boxes = strip.layout(rows,'map');
+    assert.equal(boxes.length,3);
+    assert.equal(boxes[2].x,322);
+    for (const b of boxes) assert.equal(strip.draw(b.items,b.iw,b.ih).length,148*42*4);
+    h.add('statusRangeTankStatus',{range:511});
+    assert.deepEqual(h.read('map').map(x=>x[1]),['8.5L/100','511km']);
+    h.drive('P',0);
+    h.s.press('tank');
+    h.add('statusRangeTankStatus',status);
+    assert.deepEqual(h.read('map').map(x=>x[1]),['8.5L/100','512km']);
+    assert.equal(h.watches,1);
+});

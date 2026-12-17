@@ -27,6 +27,9 @@ function describe(page, data, now, version) {
         const n = key === 'boost' ? data[key].toFixed(2) : Math.round(data[key]);
         info = n + ' ' + unit;
     } else info = 'нет данных';
+    if (key === 'range' && Number.isFinite(at) && at >= 0 && now >= at && now-at < 2500) {
+        info += Number.isFinite(data.tank) ? '    В баке '+data.tank+' л' : '    В баке нет данных';
+    }
     return page + '/' + fields.length + '   ' + label + '    ' + info;
 }
 

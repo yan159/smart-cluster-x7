@@ -1,7 +1,7 @@
 {
   "name": "yan_smart_cluster",
-  "version": "1.5.0",
-  "description": "Профили Comfort и Sport, стили, размер и размещение карточек. Тест для iDrive 7.",
+  "version": "1.6.0",
+  "description": "Остаток топлива в литрах в городе и на трассе. Тест для iDrive 7.",
   "main": "javascript/runner.js",
   "oapAppSettings": {
     "maxDiskUsage": 5242880,

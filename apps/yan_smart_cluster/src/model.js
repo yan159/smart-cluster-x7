@@ -135,6 +135,8 @@ class Model {
             fuel(p.highwayFuel);
             if (data.time.range >= this.since && p.range && Number.isFinite(data.range)) push('RANGE', data.range+'km');
         }
+        if (p.tank && ((mode === 'city' && p.city) || (mode === 'highway' && p.highway)) &&
+            data.time.range >= this.since && Number.isFinite(data.tank)) push('TANK',data.tank+'L');
         return items;
     }
 

@@ -61,7 +61,7 @@
           "rows": [
             {
               "Text": {
-                "value": "Загрузка Smart Cluster 1.5.0",
+                "value": "Загрузка Smart Cluster 1.6.0",
                 "type": "Text"
               }
             }
@@ -751,6 +751,28 @@
         },
         "44": {
           "type": "button",
+          "name": "tank",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "В баке",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "45": {
+          "type": "button",
           "name": "switching",
           "properties": {
             "Visible": {
@@ -771,7 +793,7 @@
             }
           ]
         },
-        "45": {
+        "46": {
           "type": "button",
           "name": "endurance",
           "properties": {
@@ -793,7 +815,7 @@
             }
           ]
         },
-        "46": {
+        "47": {
           "type": "button",
           "name": "rest",
           "properties": {
@@ -815,7 +837,7 @@
             }
           ]
         },
-        "47": {
+        "48": {
           "type": "label",
           "name": "driving",
           "properties": {
@@ -837,7 +859,7 @@
             }
           ]
         },
-        "48": {
+        "49": {
           "type": "button",
           "name": "editLook",
           "properties": {
@@ -859,7 +881,7 @@
             }
           ]
         },
-        "49": {
+        "50": {
           "type": "button",
           "name": "theme",
           "properties": {
@@ -881,7 +903,7 @@
             }
           ]
         },
-        "50": {
+        "51": {
           "type": "button",
           "name": "size",
           "properties": {
@@ -903,7 +925,7 @@
             }
           ]
         },
-        "51": {
+        "52": {
           "type": "button",
           "name": "opacity",
           "properties": {
@@ -925,7 +947,7 @@
             }
           ]
         },
-        "52": {
+        "53": {
           "type": "button",
           "name": "widget",
           "properties": {
@@ -947,7 +969,7 @@
             }
           ]
         },
-        "53": {
+        "54": {
           "type": "button",
           "name": "position",
           "properties": {
@@ -969,7 +991,7 @@
             }
           ]
         },
-        "54": {
+        "55": {
           "type": "button",
           "name": "resetLook",
           "properties": {
@@ -991,7 +1013,7 @@
             }
           ]
         },
-        "55": {
+        "56": {
           "type": "button",
           "name": "keepTrips",
           "properties": {
@@ -1013,7 +1035,7 @@
             }
           ]
         },
-        "56": {
+        "57": {
           "type": "button",
           "name": "erase",
           "properties": {
@@ -1035,7 +1057,7 @@
             }
           ]
         },
-        "57": {
+        "58": {
           "type": "label",
           "name": "saved",
           "properties": {
@@ -1057,7 +1079,7 @@
             }
           ]
         },
-        "58": {
+        "59": {
           "type": "button",
           "name": "reset",
           "properties": {

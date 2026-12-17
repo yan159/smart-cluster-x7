@@ -21,7 +21,7 @@ const views = [
  demo([['BOOST','1.22bar',.48],['POWER','185kW',.63,{graph}],['TORQUE','540Nm',.71]],'sport','corners','BMW M',172),
  demo([['DIST','124km'],['TIME','1:42'],['ENDURANCE','5:24']],'travel','top','Classic'),
  demo([['SPEED','42km/h'],['FUEL','10.4L/100']],'city','top','Minimal',124,80,{SPEED:1,FUEL:3}),
- demo([['FUEL','8.5L/100'],['RANGE','512km']],'highway','top','BMW M',148,100,{RANGE:5,FUEL:1})
+ demo([['FUEL','8.5L/100'],['RANGE','512km'],['TANK','47L']],'highway','top','BMW M',148,100,{RANGE:5,FUEL:1,TANK:3})
 ];
 console.log(JSON.stringify(views));
 """
@@ -49,7 +49,7 @@ map=map.resize((1088,480),Image.Resampling.LANCZOS)
 im=Image.new('RGB',(1296,1518),'#0a131e')
 d=ImageDraw.Draw(im)
 d.text((38,29),'Smart Cluster X7',font=font(38,True),fill='#f3f9ff')
-d.text((1258,43),'iDrive 7    /    1.5.0',anchor='ra',font=font(19),fill='#88cdea')
+d.text((1258,43),'iDrive 7    /    1.6.0',anchor='ra',font=font(19),fill='#88cdea')
 for i,view in enumerate(views):
  layer=map.copy() if i else Image.new('RGBA',(1088,480),'#111d2a')
  for x,y,w,h,iw,ih,content in view:

@@ -7,7 +7,7 @@ const Model = require('./model.js');
 const health = require('./health.js');
 const history = require('./history.js');
 const appearance = require('./appearance.js');
-const version = '1.5.0';
+const version = '1.6.0';
 
 const labels = { oil: 'Масло двигателя', coolant: 'Антифриз', atf: 'Масло АКПП' };
 const on = flag => flag ? 'Вкл' : 'Выкл';
@@ -307,7 +307,7 @@ class Session {
             view[k+'Limit'] = labels[k] + '    порог ' + this.p[k+'Limit'] + ' °C';
         }
         const trip = {avg:['Средняя '+city.name,' км/ч',city.avg],fuel:['Расход '+city.name,' л/100 км',city.fuel],
-            range:['Запас хода',' км',data.range]};
+            tank:['В баке',' л',data.tank], range:['Запас хода',' км',data.range]};
         for (const k of Object.keys(trip)) {
             const value = Number.isFinite(trip[k][2]) ? trip[k][2]+trip[k][1] : 'нет данных';
             view[k] = trip[k][0]+'    '+(!this.p[k] ? 'Выкл' : this.stopWatch ? value : 'Вкл');

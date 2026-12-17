@@ -15,7 +15,7 @@ session = app/'src/session.js'
 code, n = re.subn(r"const version = '[0-9.]+';",f"const version = '{version}';",session.read_text())
 assert n == 1
 session.write_text(code)
-description = 'Профили Comfort и Sport, стили, размер и размещение карточек. Тест для iDrive 7.'
+description = 'Остаток топлива в литрах в городе и на трассе. Тест для iDrive 7.'
 rows = [
     ('master','Включить Smart Cluster'), ('status','Загрузка Smart Cluster ' + version),
     ('park','Подождите запуска меню'),
@@ -29,7 +29,7 @@ rows = [
     ('graph','График мощности за 30 с'), ('peaks','Пики в D'),
     ('units','Единицы мощности'), ('night','Затемнение ночью'),
     ('base','Обычный вид'), ('city','Город'), ('cityCounter','Счетчик города'), ('speedSource','Источник скорости'), ('avg','Средняя скорость'), ('fuel','Расход в городе'),
-    ('highway','Трасса'), ('highwayFuel','Расход на трассе'), ('range','Запас хода'), ('switching','Автопереход на трассу'),
+    ('highway','Трасса'), ('highwayFuel','Расход на трассе'), ('range','Запас хода'), ('tank','В баке'), ('switching','Автопереход на трассу'),
     ('endurance','Время по запасу хода'), ('rest','Напомнить об отдыхе'), ('driving','В движении с перерыва'),
     ('editLook','Настроить профиль'), ('theme','Стиль'), ('size','Размер на карте'),
     ('opacity','Плотность фона'), ('widget','Карточка'), ('position','Положение'), ('resetLook','Сбросить оформление'),

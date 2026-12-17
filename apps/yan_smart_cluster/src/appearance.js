@@ -2,10 +2,10 @@
 
 const fields = {
     OIL:'Масло', H2O:'Антифриз', ATF:'АКПП', BOOST:'Наддув', POWER:'Мощность', TORQUE:'Момент',
-    SPEED:'Средняя скорость', FUEL:'Расход', RANGE:'Запас хода', DIST:'Расстояние',
+    SPEED:'Средняя скорость', FUEL:'Расход', RANGE:'Запас хода', TANK:'В баке', DIST:'Расстояние',
     TIME:'Время в D', ENDURANCE:'Время по топливу'
 };
-const groups = [['OIL','H2O','ATF'],['BOOST','POWER','TORQUE'],['SPEED','FUEL','RANGE'],['DIST','TIME','ENDURANCE']];
+const groups = [['OIL','H2O','ATF'],['BOOST','POWER','TORQUE'],['SPEED','FUEL','RANGE','TANK'],['DIST','TIME','ENDURANCE']];
 const controls = ['editLook','theme','size','opacity','widget','position','resetLook'];
 const widgetKeys = Object.keys(fields);
 const slots = ['Авто','Вверху слева','Вверху по центру','Вверху справа','Внизу слева','Внизу справа','Слева'];

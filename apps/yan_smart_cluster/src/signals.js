@@ -101,6 +101,9 @@ class Readings {
         const avg = kmhAverage(tripSpeed), avg2 = kmhAverage(speed2);
         const fuel = litresPer100(tripFuel), fuel2 = litresPer100(fuelRaw2);
         const range = raw('statusRangeTankStatus','range',4095);
+        // Same KombiIF notification as range. Do not infer litres from the range estimate.
+        // The M50d has a nominal 80 L tank. Allow headroom but reject impossible values.
+        const tank = raw('statusRangeTankStatus','fluidLevelFuelTank',101);
         const engineAt = this.samples.statusEngineTemperature;
         const boxAt = this.samples.basicDataSet;
         return {
@@ -111,7 +114,7 @@ class Readings {
                 torque: at('statusActualValueTorque2'),
                 power: Math.min(at('statusActualValueTorque2'),at('statusEngineSpeed2')),
                 boost: Math.min(at('statusSwitchDriveDynamicSport2'),at('statusNewCurrentUnitsStatusExt')) },
-            sport, hasMode, hasLight, power, torque, boost, night, avg, avg2, fuel, fuel2, range,
+            sport, hasMode, hasLight, power, torque, boost, night, avg, avg2, fuel, fuel2, range, tank,
             ready: park && kmh === 0,
             gear,
             kmh,

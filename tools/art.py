@@ -79,6 +79,10 @@ def icon(key):
         for a in range(180,361,45):
             t=math.radians(a)
             line(*[(15+r*math.cos(t),17+r*math.sin(t)) for r in [8,11]])
+    if key == 'TANK':
+        line((3,8),(10,8),(10,5),(17,5),(17,8),(26,8),(26,24),(3,24),(3,8))
+        line((4,16),(8,14),(13,16),(18,14),(23,16),(26,15))
+        line((9,20),(20,20))
     if key == 'FUEL':
         line((3,26),(20,26))
         line((6,26),(6,5),(18,5),(18,26))
@@ -125,7 +129,7 @@ caption('minutes','min',16)
 caption('about','~',18)
 card('card',144,40)
 card('big',190,118)
-for key in ['OIL','H2O','ATF','POWER','TORQUE','BOOST','SPEED','FUEL','RANGE','DIST','TIME','ENDURANCE','REST']:
+for key in ['OIL','H2O','ATF','POWER','TORQUE','BOOST','SPEED','FUEL','RANGE','TANK','DIST','TIME','ENDURANCE','REST']:
     icon(key)
 for size, chars in [(54,'0123456789-'), (26,'°C'), (29, '0123456789-.:'), (18,'°CkWPSNmbar/hLl0123456789')]:
     font=ImageFont.truetype(sys.argv[1], size*S)
