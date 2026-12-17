@@ -596,3 +596,35 @@ test('One ignition cycle from cold P to Waze, Sport, city, parking and master OF
     assert.deepEqual(old('map'),[]);
     assert.equal(h.s.p.enabled,false);
 });
+
+test('Heating estimates need a sustained rise and no gap. BMW is released before the map notice', t => {
+    const h = rig(t);
+    h.s.press('temperatures');
+    h.s.press('replaceMap');
+    for (let i=0;i<=30;i++) {
+        h.drive('P',0);
+        h.temps(45+Math.floor(i/5),50+Math.floor(i/5));
+        h.wait(1000);
+        if (i<30) assert.doesNotMatch(h.view.warmInfo,/примерно/);
+    }
+    assert.match(h.view.warmInfo,/примерно 3 мин/);
+    const strip = require('../apps/yan_smart_cluster/src/strip');
+    const rows = h.read('replacement');
+    assert.equal(rows[0][6].eta,3);
+    assert.equal(strip.draw(rows,400,120).length,400*120*4);
+    h.wait(3000);
+    h.drive('P',0);
+    h.temps(70,75);
+    assert.ok(!h.read('replacement')[0][6]);
+    h.session.onMap();
+    h.read('map');
+    h.shown('map');
+    for (let i=0;i<6;i++) {
+        h.wait(1000); h.drive('P',0); h.temps(85,90);
+    }
+    assert.equal(h.session.replace(),false);
+    assert.equal(h.read('map')[0][0],'WARM');
+    assert.ok(strip.draw(h.read('map'),444).length);
+    h.wait(5000);
+    assert.equal(h.s.stopLayer,null);
+});

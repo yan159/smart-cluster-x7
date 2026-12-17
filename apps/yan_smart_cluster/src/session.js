@@ -5,7 +5,7 @@ const render = require('./render.js');
 const profile = require('./profile.js');
 const Model = require('./model.js');
 const health = require('./health.js');
-const version = '1.0.0';
+const version = '1.1.0';
 
 const labels = { oil: 'Масло двигателя', coolant: 'Антифриз', atf: 'Масло АКПП' };
 const on = flag => flag ? 'Вкл' : 'Выкл';
@@ -121,7 +121,15 @@ class Session {
             // "Always" applies to the video overlay, never extend a BMW map replacement.
             return this.model.temperatures(data, this.p, false);
         }
-        if (mode !== 'center') return this.model.auto(data, this.p);
+        if (mode !== 'center') {
+            const rows = this.model.auto(data, this.p);
+            if (mode === 'map' && (data.ready || (data.gear === 'D' && Number.isFinite(data.kmh))) &&
+                this.shown === 'map' && this.model.notice(this.service.now(),this.p) &&
+                (!rows.length || rows[0][3] === 'done')) {
+                return [['WARM','',1,'done',this.p.night && data.night,'top']];
+            }
+            return rows;
+        }
         if (!data.ready && (this.mapSeen || data.gear !== 'D' || !Number.isFinite(data.kmh))) return [];
         return this.model.temperatures(data, this.p, this.p.temperatures === 'always');
     }
@@ -204,6 +212,7 @@ class Session {
             status,
             park: this.stopWatch ? 'Селектор ' + data.gear + '     Скорость ' + speed + ' км/ч' : 'Для запуска нажмите первую строку',
             replaceMap: 'Заменять карту BMW при прогреве    ' + on(this.p.replaceMap),
+            warmInfo: this.model.progress(now,this.p) || 'Оценка прогрева    нет прогноза',
             health: health.describe(this.healthPage,data,now,version),
             summary: this.summaryOpen ? this.model.trip.summary() : 'Сводка поездки в D' +
                 (data.ready ? '' : '    доступна в P'),

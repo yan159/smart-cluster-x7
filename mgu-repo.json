@@ -10,7 +10,7 @@
         "ID7"
       ],
       "title": "Smart Cluster X7",
-      "description": "Тестовая сборка для X7 с iDrive 7. Прогрев в P, Waze, Sport, город и трасса.",
+      "description": "Оценка прогрева и плавное появление температур в P. Тест для iDrive 7.",
       "uninstallable": true
     }
   ]

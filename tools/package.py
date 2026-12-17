@@ -15,7 +15,7 @@ session = app/'src/session.js'
 code, n = re.subn(r"const version = '[0-9.]+';",f"const version = '{version}';",session.read_text())
 assert n == 1
 session.write_text(code)
-description = 'Тестовая сборка для X7 с iDrive 7. Прогрев в P, Waze, Sport, город и трасса.'
+description = 'Оценка прогрева и плавное появление температур в P. Тест для iDrive 7.'
 rows = [
     ('master','Включить Smart Cluster'), ('status','Загрузка Smart Cluster ' + version),
     ('park','Подождите запуска меню'),
@@ -23,6 +23,7 @@ rows = [
     ('health','Проверка данных в P'),
     ('layout','Расположение'), ('temperatures','Температуры'),
     ('oil','Масло двигателя'), ('coolant','Антифриз'), ('atf','Масло АКПП'),
+    ('warmInfo','Оценка прогрева'),
     ('oilLimit','Порог масла'), ('coolantLimit','Порог антифриза'), ('atfLimit','Порог АКПП'),
     ('sport','Sport'), ('boost','Наддув'), ('power','Мощность'), ('torque','Момент'),
     ('units','Единицы мощности'), ('night','Затемнение ночью'),
@@ -30,6 +31,12 @@ rows = [
     ('highway','Трасса'), ('highwayFuel','Расход на трассе'), ('range','Запас хода'), ('switching','Автопереход на трассу'),
     ('saved','Настройки'), ('reset','Сбросить настройки')
 ]
+
+
+main = app/'src/main.js'
+code, count = re.subn(r'const keys = .*?;', 'const keys = '+repr([key for key, _ in rows])+';', main.read_text(), flags=re.S)
+assert count == 1
+main.write_text(code)
 
 
 def read(f):
@@ -63,7 +70,7 @@ doc = read(ui/'uiDescription.json')
 state = doc['containers']['1']
 state['components'] = {'10': state['components']['10']}
 for i,(name,label) in enumerate(rows,11):
-    kind = 'label' if name in ('status','park','saved') else 'button'
+    kind = 'label' if name in ('status','park','saved','warmInfo') else 'button'
     focus = 0 if kind=='label' else 3
     elem = ET.SubElement(group,'component',id=str(i),type=kind,widget='LT_'+kind.title()+'_1Row')
     ET.SubElement(elem,'property',id='2',value='1')

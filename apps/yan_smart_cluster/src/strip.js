@@ -62,13 +62,25 @@ function draw(items, size, boxHeight) {
         const tone = color => night ? color.map(v => Math.round(v * 0.62)) : color;
         const plain = style === 'city' || style === 'highway';
         const white = tone([250,252,255]), silver = tone([214,230,244]);
+        const heat = Math.max(0, Math.min(1, (level-0.45)/0.55));
         const accent = tone(style === 'sport' ? [255,74,55] :
-            style === 'done' ? [75,229,159] : [51,204,255]);
+            style === 'done' ? [75,229,159] : [51,Math.round(174+30*heat),255]);
         if (large) {
             mask('big', x+5, 1);
-            mask('big'+key, x+79, 6, accent);
+            const eta = item[6] && item[6].eta;
+            mask('big'+key, x+(eta ? 34 : 79), 6, accent);
+            if (eta) {
+                let pos = x+85+mask('about',x+84,15,silver);
+                for (const digit of String(eta)) pos += mask('18'+digit,pos,8,white);
+                mask('minutes',pos+3,17,silver);
+            }
         } else {
             mask('card', x+2, 1);
+            if (key === 'WARM') {
+                mask('H2O',x+19,6,accent);
+                mask('warmDone',x+59,11,accent);
+                return;
+            }
             mask(key, x+11, plain ? 6 : 4, plain ? tone([143,214,252]) : white);
         }
         const parts = /^(-?[0-9.]+)(.*)$/.exec(label);

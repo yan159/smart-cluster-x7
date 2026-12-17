@@ -94,6 +94,16 @@ def icon(key):
         save('big'+key,img.resize((42*S,42*S), Image.Resampling.LANCZOS))
 
 
+def caption(key, label, size):
+    font=ImageFont.truetype(sys.argv[1], size*S)
+    img=Image.new('L',(math.ceil(font.getlength(label)/S)*S,(size+6)*S))
+    ImageDraw.Draw(img).text((0,size*S),label,font=font,anchor='ls',fill=255)
+    save(key,img)
+
+
+caption('warmDone','WARM',21)
+caption('minutes','min',16)
+caption('about','~',18)
 card('card',144,40)
 card('big',190,118)
 for key in ['OIL','H2O','ATF','POWER','TORQUE','BOOST','SPEED','FUEL','RANGE']:

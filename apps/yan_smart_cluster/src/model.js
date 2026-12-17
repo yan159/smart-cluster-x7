@@ -7,6 +7,9 @@ const symbols = { oil: 'OIL', coolant: 'H2O', atf: 'ATF' };
 class Model {
     constructor() {
         this.warm = {};
+        this.started = null;
+        this.finished = null;
+        this.observed = new Set();
         this.trip = new Trip();
         this.since = -1;
         this.road = false;
@@ -22,17 +25,47 @@ class Model {
             const t = data[key], at = data.time[key], limit = p[key+'Limit'];
             let w = this.warm[key];
             if (!Number.isFinite(t)) {
-                if (w) w.start = null;
+                if (w) { w.start = null; w.history = []; w.eta = null; }
                 continue;
             }
             if (!w || w.limit !== limit) {
-                w = this.warm[key] = { limit, done: t > limit, start: null, last: at };
+                w = this.warm[key] = { limit, done: t > limit, start: null, last: at, history:[], eta:null };
             }
             if (at - w.last >= 2500 || t <= limit) w.start = null;
             if (t > limit && w.start === null) w.start = at;
             if (w.start !== null && at - w.start >= 5000) w.done = true;
+            if (t <= limit && !w.done && p[key] && p.temperatures !== 'off') {
+                if (this.started === null) this.started = at;
+                this.observed.add(key);
+                if (at-w.last >= 2500) w.history = [];
+                const h = w.history;
+                if (!h.length || at-h[h.length-1].at >= 1000) h.push({at,t});
+                while (h.length && at-h[0].at > 90000) h.shift();
+                const span = at-h[0].at, rise = t-h[0].t;
+                const minutes = Math.ceil((limit+1-t)*span/(60000*rise));
+                w.eta = span >= 30000 && rise >= 3 && t >= h[h.length-1].t &&
+                    minutes > 0 && minutes <= 60 ? minutes : null;
+            } else w.eta = null;
             w.last = at;
         }
+        if (this.finished === null && this.observed.size && p.temperatures !== 'off' &&
+            Array.from(this.observed).every(k => p[k] && this.warm[k].done && Number.isFinite(data[k]))) {
+            this.finished = Math.max(...Array.from(this.observed, k => this.warm[k].last));
+        }
+    }
+
+    notice(now,p) {
+        return p.temperatures !== 'off' && this.finished !== null &&
+            now >= this.finished && now-this.finished < 4500;
+    }
+
+    progress(now,p) {
+        if (p.temperatures === 'off') return '';
+        if (this.notice(now,p)) return 'Прогрев завершен';
+        const pending = Array.from(this.observed).filter(k => p[k] && !this.warm[k].done);
+        if (!pending.length) return '';
+        if (pending.some(k => !this.warm[k].eta)) return 'Оценка прогрева    собираем данные';
+        return 'До порогов примерно ' + Math.max(...pending.map(k=>this.warm[k].eta)) + ' мин';
     }
 
     updateRoad(data,p) {
@@ -94,6 +127,7 @@ class Model {
             if (!p[key] || !Number.isInteger(t) || data.time[key] < this.since) continue;
             if (p.temperatures === 'off' || (!includeWarm && this.warm[key].done)) continue;
             items.push([symbols[key], t+'°C', t / limit, t > limit ? 'done' : 'warm', p.night && data.night, p.layout]);
+            if (this.warm[key].eta) items[items.length-1][6] = { eta:this.warm[key].eta };
         }
         return items;
     }

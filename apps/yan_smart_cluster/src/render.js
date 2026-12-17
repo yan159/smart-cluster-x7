@@ -169,7 +169,7 @@ function start(getRows, stop, shown, path, session) {
             let l = Array.from(active.values()).find(v => v.geometry === geometry(box));
             if (!l) {
                 const ref = nextRef++;
-                l = { ref, geometry: geometry(box), confirmed:false };
+                l = { ref, geometry: geometry(box), confirmed:false, fade:centered(mode) ? 2 : 0 };
                 active.set(ref,l);
                 json({ op:'layer', ref, target:'map', kind:'image', class:centered(mode) ? 'ambient' : 'overlay',
                     x:box.x, y:box.y, w:box.w, h:box.h || strip.height, iw:box.w, ih:box.h || strip.height,
@@ -177,12 +177,16 @@ function start(getRows, stop, shown, path, session) {
                     guide_hold:centered(mode) ? 0 : 1 });
                 l.ack = setTimeout(() => fail('Нет подтверждения показа'),centered(mode) ? 4500 : 2000);
             }
-            const key = JSON.stringify(box.items);
+            const fade = l.fade;
+            if (fade) l.fade--;
+            const key = fade + JSON.stringify(box.items);
             if (key === l.previous) continue;
             const frame = Buffer.alloc(14);
             frame.writeUInt32LE(l.ref, 0);
             frame.writeUInt32LE(++sequence, 4);
-            send(socket, 'F', Buffer.concat([frame,strip.draw(box.items, box.w, box.h)]));
+            const pixels = strip.draw(box.items,box.w,box.h);
+            if (fade) for (let i=3;i<pixels.length;i+=4) pixels[i] = Math.round(pixels[i]*(1-fade*0.24));
+            send(socket, 'F', Buffer.concat([frame,pixels]));
             l.previous = key;
         }
     }
