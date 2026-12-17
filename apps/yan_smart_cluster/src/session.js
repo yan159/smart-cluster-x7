@@ -60,6 +60,7 @@ class Session {
         this.stopLayer = null;
         this.note = note;
         this.shown = false;
+        this.requested = null;
         if (close) close();
     }
 
@@ -106,12 +107,13 @@ class Session {
     items(data, mode) {
         if (!this.stopWatch) return [];
         if (mode !== 'center') return this.model.auto(data, this.p);
-        if (this.mapSeen || !(data.ready || (data.gear === 'D' && Number.isFinite(data.kmh)))) return [];
+        if (!data.ready && (this.mapSeen || data.gear !== 'D' || !Number.isFinite(data.kmh))) return [];
         return this.model.temperatures(data, this.p, this.p.temperatures === 'always');
     }
 
     start() {
         const token = ++this.generation;
+        let videoHere = false;
         this.note = 'Проверка карты';
         const fail = msg => {
             if (this.generation !== token) return;
@@ -121,15 +123,18 @@ class Session {
         };
         try {
             this.stopLayer = this.service.start(mode => {
-                if (this.generation !== token) return [];
+                if (this.generation !== token || (videoHere && mode === 'center')) return [];
+                this.requested = mode;
                 const t = this.service.now();
                 return this.items(this.values.read(t), mode);
             }, fail, mode => {
                 if (this.generation === token) this.shown = mode || 'map';
             }, undefined, {
                 seen:this.mapSeen,
+                parked:() => this.generation === token && this.values.read(this.service.now()).ready,
                 onMap:() => {
                     if (this.generation !== token) return;
+                    videoHere = true;
                     this.mapSeen = true;
                     this.shown = false;
                 }
@@ -141,7 +146,7 @@ class Session {
         const now = this.service.now(), data = this.values.read(now);
         this.model.update(data, this.p);
         if (!data.ready) this.summaryOpen = false;
-        const items = this.items(data, this.shown);
+        const items = this.items(data, this.requested || this.shown);
         if (this.stopLayer && !items.length) this.stop('');
         if (!this.stopLayer && items.length && now >= this.retryAt) this.start();
         if (this.lastPaint !== undefined && now - this.lastPaint < 180 && deferPaint) return;
@@ -152,7 +157,7 @@ class Session {
         if (this.stopWatch) {
             if (data.gear === '?' || data.kmh === null) status = 'Ожидание данных автомобиля';
             else if (!data.ready && data.gear !== 'D') status = 'Показ при стоянке в P или в D';
-            else if (!first) status = 'Включено. Нет активных показателей';
+            else if (!first) status = (now < this.retryAt && this.note) || 'Включено. Нет активных показателей';
             else if (this.shown) {
                 const scene = ({sport:'Sport',city:'Город',highway:'Трасса'})[first[3]] || 'Температуры';
                 status = this.shown === 'center' ? 'По центру    Температуры' : 'На карте    ' + scene;

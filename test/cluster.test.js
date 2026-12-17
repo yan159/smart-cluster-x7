@@ -224,7 +224,30 @@ const idle = map.replace('shown (ours)','idle') + 'slot 0x100 status 1: 0x0 clas
 const center = map + 'slot 0x100 status 2: 0x10004f0 class 0 map 1\n' +
     'layer 8 image of yan_smart_cluster on map, ambient z 0, guide_hold 0: shown\n';
 
-test('Only an explicitly free ID7 slot allows first display. Never reclaim after a map', () => {
+const bmw = idle.replace('status 1: 0x0 class 0 map 0','status 2: 0x1000300 class 0 map 1');
+
+test('The native BMW map always wins, even after disconnect or during a video race', () => {
+    for (const seen of [true,false]) {
+        for (const text of [bmw, bmw.replace('0x1000300','0x01000300'),
+            bmw.replace('map 1','map 2'), bmw.replace('idle','shown (us)')+video,
+            bmw.replace('0x1000300','0x10004f0 class 0 map 0, 0x1000300')]) {
+            const result = render.scene(text,false,seen,true);
+            assert.equal(result.reason,'Центр занят картой BMW');
+            assert.equal(result.mode,undefined);
+        }
+    }
+    const queued = center.replace('map 1','map 1, 0x1000300 class 0 map 3');
+    assert.equal(render.scene(queued,true,true,true).reason,'Центр занят картой BMW');
+    assert.equal(render.scene(queued+video,true,true,true).mode,'map');
+    assert.equal(render.scene(idle,false,true,true).mode,'center');
+    assert.equal(render.scene(idle,false,true,false).mode,undefined);
+    assert.equal(render.scene(center,true,true,true).mode,'center');
+    assert.equal(render.scene(center,true,true,false).mode,undefined);
+    assert.equal(render.scene(map+video+'slot 0x100 status 2: 0x10004f0 class 0 map 1, 0x1000300 class 0 map 3',
+        false,true,true).mode,'map');
+});
+
+test('Only an explicitly free ID7 slot permits the center. No moving fallback after Waze', () => {
     assert.equal(render.scene(idle,false,false).mode,'center');
     assert.equal(render.scene(center,true,false).mode,'center');
     assert.equal(render.scene(center.replace('shown (ours)','acquiring').replace(': shown',': waiting - load'),true,false).mode,'center');
@@ -251,7 +274,7 @@ test('Large cards center as a group with one to three live sensors', () => {
     }
 });
 
-for (const mode of ['handoff','ok', 'corners', 'id8', 'wrong size', 'bad length']) {
+for (const mode of ['bmw','parkedReturn','handoff','ok', 'corners', 'id8', 'wrong size', 'bad length']) {
     test('Unix socket, fragmented renderer events: ' + mode, { timeout: 4000 }, async t => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(),'x7-'));
         const file = path.join(dir,'r.sock');
@@ -264,7 +287,7 @@ for (const mode of ['handoff','ok', 'corners', 'id8', 'wrong size', 'bad length'
         const rows = mode === 'corners' ? ['OIL','H2O','ATF'].map(k => [k,'55°C',0.6,'warm',false,'corners']) :
             [['OIL','55°C']];
         const close = render.start(() => rows, result, view => { confirmed = true; modes.push(view); }, file,
-            {seen:false,onMap:() => latched++});
+            {seen:mode === 'bmw' || mode === 'parkedReturn',parked:() => true,onMap:() => latched++});
         const [socket] = await once(server,'connection');
         t.after(() => {
             close();
@@ -295,7 +318,9 @@ for (const mode of ['handoff','ok', 'corners', 'id8', 'wrong size', 'bad length'
                     }
                 }
                 if (msg.op === 'status') {
-                    const text = mode === 'handoff' ? [idle,center+video,idle][modes.length] :
+                    const text = mode === 'bmw' ? bmw :
+                        mode === 'parkedReturn' ? [idle,center+video,bmw][modes.length] :
+                        mode === 'handoff' ? [idle,center+video,idle][modes.length] :
                         map + video + (confirmed ? turn : '');
                     socket.write(packet({ev:'status',text}));
                 }
@@ -303,10 +328,15 @@ for (const mode of ['handoff','ok', 'corners', 'id8', 'wrong size', 'bad length'
             }
         });
         const reason = await ended;
-        if (mode === 'handoff') {
+        if (mode === 'bmw') {
+            assert.equal(reason,'Центр занят картой BMW');
+            assert.deepEqual(seen.map(m => m.op),['hello','status']);
+            return;
+        }
+        if (mode === 'handoff' || mode === 'parkedReturn') {
             assert.deepEqual(modes,['center','map']);
             assert.equal(latched,1);
-            assert.match(reason,/Maps on Cluster/);
+            assert.match(reason,mode === 'handoff' ? /Maps on Cluster/ : /картой BMW/);
             assert.deepEqual(seen.map(m => m.op),['hello','status','layer','frame','status','drop','layer','frame','status']);
             const layers = seen.filter(m => m.op === 'layer');
             assert.deepEqual(layers.map(l => [l.class,l.guide_hold,l.x,l.y,l.w,l.h]),

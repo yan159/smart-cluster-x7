@@ -7,7 +7,7 @@ const SOCKET = '/dev/shm/cluster-render/render.sock';
 const APP = 'yan_smart_cluster';
 
 // Idle is a renderer state. The separate slot table tells us if BMW is using the display.
-function scene(text, ownCenter, seenMap) {
+function scene(text, ownCenter, seenMap, parked) {
     const lines = String(text).split('\n');
     const targets = lines.filter(l => l.startsWith('target map:'));
     const target = targets.length === 1 &&
@@ -17,6 +17,18 @@ function scene(text, ownCenter, seenMap) {
     const feeds = layers.filter(video).length;
     const blocked = reason => ({ reason, seen:feeds > 0 });
     if (!target) return blocked('Карта 1088x480 не показана');
+    // ID7 can report an idle renderer while the native BMW map occupies the slot.
+    // Check this before accepting video or deciding to wait for a lost phone.
+    const slots = lines.filter(l => l.startsWith('slot 0x100 '));
+    // If BMW queues its map behind our standalone image, release it too.
+    // A queued map behind live Waze already has its own renderer managing it.
+    if (slots.some(l => / 0x0*1000300 class \d+ map [12]\b/i.test(l) ||
+        (!feeds && / 0x0*1000300 class \d+ map 3\b/i.test(l)))) {
+        return blocked('Центр занят картой BMW');
+    }
+    if (slots.length > 1 || slots.some(l => /^slot 0x100 status 0:/.test(l))) {
+        return blocked('Область карты недоступна');
+    }
     const shown = /^shown( \((us|ours)\))?(;|$)/.test(target[2]);
     let ambient = false;
     for (const l of layers) {
@@ -30,9 +42,8 @@ function scene(text, ownCenter, seenMap) {
     }
     if (lines.some(l => /^slot 0x111 .* map [12]\b/.test(l))) return blocked('Сообщение BMW');
     if (feeds === 1 && shown) return { mode:'map', seen:true };
-    if (feeds || seenMap) return blocked('Ожидание Maps on Cluster');
+    if (feeds || (seenMap && !parked)) return blocked('Ожидание Maps on Cluster');
     if (lines.some(l => /^slot 0x10[35] .* map [12]\b/.test(l))) return blocked('Подсказка BMW');
-    const slots = lines.filter(l => l.startsWith('slot 0x100 '));
     const slot = slots.length === 1 && /^slot 0x100 status ([12]): (.+)$/.exec(slots[0]);
     if (!slot || !slot[2].split(', ').every(row => {
         const m = /^(0x[0-9a-f]+) class \d+ map ([0-3])$/.exec(row);
@@ -89,8 +100,10 @@ function start(getRows, stop, shown, path, session) {
         json({ op: 'status' });
     }
     function refresh(text) {
-        const state = scene(text, mode === 'center', seenMap);
-        if (state.seen && !seenMap) {
+        // A lost video is always cleared first. Reconsider the center on a fresh connection.
+        const parked = seenMap && mode !== 'map' && session && session.parked && session.parked();
+        const state = scene(text, mode === 'center', seenMap, parked);
+        if (state.seen && mode !== 'map') {
             seenMap = true;
             if (session) session.onMap();
         }
@@ -141,6 +154,7 @@ function start(getRows, stop, shown, path, session) {
             clearTimeout(timeout);
             refresh(ev.text);
         } else if (ev.ev === 'target' && ev.target === 'map') {
+            if (ev.holder === 'stock') return fail('Центр занят BMW');
             if (ev.holder && !['us','none','ours'].includes(ev.holder)) return fail('Карта занята');
             if (ev.state === 'idle' && !mode) return;
             if (ev.state === 'acquiring' && mode !== 'map') return;

@@ -301,6 +301,12 @@ test('Start view follows fresh temperatures only and the first map survives reco
     assert.equal(h.s.stopLayer,null);
     h.temps(70,71);
     assert.equal(h.session.seen,true);
+    assert.equal(h.session.parked(),true);
+    assert.equal(h.read('center')[0][1],'70°C');
+    const pending = h.session;
+    h.drive('D',0);
+    assert.equal(pending.parked(),false);
+    assert.equal(h.session.parked(),false);
     assert.deepEqual(h.read('center'),[]);
     assert.equal(h.read('map')[0][1],'70°C');
     h.s.press('master');

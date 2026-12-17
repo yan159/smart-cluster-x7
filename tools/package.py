@@ -9,7 +9,7 @@ app = root / 'apps/yan_smart_cluster'
 package = app / 'package'
 ui = package / 'rhmiData/uiDescriptions/ID7'
 version = sys.argv[1]
-description = 'Исправлено включение виджетов в меню iDrive 7. Прогрев и Maps on Cluster.'
+description = 'Сохраняет карту BMW. В P после Waze снова проверяет свободное место для температур.'
 rows = [
     ('master','Включить Smart Cluster'), ('status','Загрузка Smart Cluster ' + version),
     ('park','Подождите запуска меню'),
