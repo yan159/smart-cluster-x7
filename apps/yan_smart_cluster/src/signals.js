@@ -7,6 +7,7 @@ const subscriptions = [
     ['infotainment.drivingexcitement.FES', 'statusActualValueTorque2', 'statusSwitchDriveDynamicSport2',
         'statusFESVehicleDynamicSwitchHMI'],
     ['infotainment.vehicle.Vehicle', 'statusNewCurrentUnitsStatusExt', 'statusDayNightChangeOver'],
+    ['infotainment.KombiIF', 'statusRangeTankStatus', 'statusBordcomputerAverage'],
     ['infrastructure.analytics.BasicDataSet', 'basicDataSet']
 ];
 
@@ -82,15 +83,24 @@ class Readings {
         const rpm = raw('statusEngineSpeed2','actualValueRPMEngineCrankshaft',65535);
         const skew = Math.abs(at('statusEngineSpeed2')-at('statusActualValueTorque2'));
         const power = torque === null || !rpm || rpm > 32000 || skew > 800 ? null : torque * rpm / 4 / 9549.297;
+        const trip = get('statusBordcomputerAverage') || {};
+        const tripSpeed = raw('statusBordcomputerAverage','speedAverage1BC1',3301);
+        const tripFuel = raw('statusBordcomputerAverage','consumptionAverage1BC1',1000);
+        const speedUnit = trip.statusUnitOfMeasurementSpeedBC;
+        const fuelUnit = trip.statusUnitOfMeasurementConsumptionBC;
+        const avg = tripSpeed !== null && [1,'KM_S_H__KM'].includes(speedUnit) ? tripSpeed/10 : null;
+        const fuel = tripFuel !== null && [1,'VERBRAUCH_IN_L_S_100KM'].includes(fuelUnit) ? tripFuel/10 : null;
+        const range = raw('statusRangeTankStatus','range',4095);
         const engineAt = this.samples.statusEngineTemperature;
         const boxAt = this.samples.basicDataSet;
         return {
             time: { oil: engineAt && engineAt.time, coolant: engineAt && engineAt.time, atf: boxAt && boxAt.time,
-                mode: at('statusFESVehicleDynamicSwitchHMI'),
+                kmh: at('statusCarSpeed2'), range: at('statusRangeTankStatus'),
+                trip: at('statusBordcomputerAverage'), mode: at('statusFESVehicleDynamicSwitchHMI'),
                 torque: at('statusActualValueTorque2'),
                 power: Math.min(at('statusActualValueTorque2'),at('statusEngineSpeed2')),
                 boost: Math.min(at('statusSwitchDriveDynamicSport2'),at('statusNewCurrentUnitsStatusExt')) },
-            sport, power, torque, boost, night,
+            sport, power, torque, boost, night, avg, fuel, range,
             ready: park && kmh === 0,
             gear,
             kmh,

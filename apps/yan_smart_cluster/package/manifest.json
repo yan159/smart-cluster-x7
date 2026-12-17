@@ -107,6 +107,15 @@
         "statusSwitchDriveDynamicSport2": "rs",
         "statusFESVehicleDynamicSwitchHMI": "rs"
       }
+    },
+    "de.bmw.infotainment.KombiIF": {
+      "instances": [
+        "1"
+      ],
+      "attributes": {
+        "statusRangeTankStatus": "rs",
+        "statusBordcomputerAverage": "rs"
+      }
     }
   },
   "services": {

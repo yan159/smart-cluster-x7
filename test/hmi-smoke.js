@@ -93,11 +93,15 @@ async function smoke() {
     assert.strictEqual(opened,uuid);
     assert.strictEqual(count,0);
     assert.strictEqual(values.master,'Включить Smart Cluster');
+    for (const component of Object.values(state.components)) {
+        if (component.type !== 'title') assert.ok(values[component.name],component.name);
+        if (component.type === 'button') assert.strictEqual(cells[component.name].listenerCount('action'),1);
+    }
     cells.master.emit('action');
     app.rhmiApplication.emit('userEvent',{ eventType:'ACTION',sourceId:cells.master.getId() });
     await tick();
     await tick();
-    assert.strictEqual(count,6);
+    assert.strictEqual(count,7);
     app.x7.check();
     await tick();
     assert.ok(values.park.includes('Селектор P'));

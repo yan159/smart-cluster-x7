@@ -12,7 +12,7 @@ function rows(data, enabled) {
 function layout(items) {
     const mode = items[0][5] || 'top';
     if (mode === 'top') return [{ x:322, y:24, w:width, items }];
-    const pos = mode === 'left' ? [[322,112],[322,164],[322,216]] :
+    const pos = mode === 'left' ? [[284,112],[284,164],[284,216]] :
         [[322,24],[618,24],[618,338]];
     const slots = { OIL:0, H2O:1, ATF:2, BOOST:0, POWER:1, TORQUE:2 };
     return items.map(item => {

@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "yan_smart_cluster",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "tree": "package",
   "modules": [
     "src/main.js",

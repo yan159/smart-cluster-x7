@@ -7,10 +7,14 @@ class Model {
     constructor() {
         this.warm = {};
         this.since = -1;
+        this.road = false;
+        this.speedSince = null;
+        this.lastSpeed = null;
     }
 
     // Time above threshold advances only with new samples, never on a UI tick.
     update(data, p) {
+        this.updateRoad(data,p);
         for (const key of Object.keys(limits)) {
             const t = data[key], at = data.time[key], limit = p[key+'Limit'];
             let w = this.warm[key];
@@ -26,6 +30,41 @@ class Model {
             if (w.start !== null && at - w.start >= 5000) w.done = true;
             w.last = at;
         }
+    }
+
+    updateRoad(data,p) {
+        const t = data.time.kmh;
+        if (!p.auto || !p.highway || !p.switching || data.gear !== 'D' || !Number.isFinite(data.kmh)) {
+            this.road = false;
+            this.speedSince = null;
+            this.lastSpeed = null;
+            return;
+        }
+        if (this.lastSpeed !== null && (t < this.lastSpeed || t - this.lastSpeed >= 2500)) {
+            this.speedSince = null;
+            this.road = false;
+        }
+        this.lastSpeed = t;
+        if (this.road ? data.kmh < 70 : data.kmh > 90) {
+            if (this.speedSince === null) this.speedSince = t;
+            if (t-this.speedSince >= (this.road ? 180000 : 120000)) {
+                this.road = !this.road;
+                this.speedSince = null;
+            }
+        } else this.speedSince = null;
+    }
+
+    normal(data,p) {
+        const mode = this.road ? 'highway' : p.base;
+        const items = [];
+        const push = (key, text) => items.push([key,text,1,mode,p.night && data.night,'top']);
+        if (mode === 'city' && p.city && data.time.trip >= this.since) {
+            if (p.avg && Number.isFinite(data.avg)) push('SPEED', Math.round(data.avg)+'km/h');
+            if (p.fuel && Number.isFinite(data.fuel)) push('FUEL', data.fuel.toFixed(1)+'L/100');
+        }
+        if (mode === 'highway' && p.highway && data.time.range >= this.since &&
+            p.range && Number.isFinite(data.range)) push('RANGE', data.range+'km');
+        return items;
     }
 
     temperatures(data, p, preview) {
@@ -58,9 +97,9 @@ class Model {
     auto(data, p, drive) {
         if (!data.ready && !(drive && data.gear === 'D' && data.kmh !== null)) return [];
         const warm = this.temperatures(data, p, false);
-        if (warm.length || data.ready) return warm;
-        if (p.sport && data.sport && data.time.mode >= this.since) return this.sport(data,p);
-        return [];
+        if (warm.length) return warm;
+        if (!data.ready && p.sport && data.sport && data.time.mode >= this.since) return this.sport(data,p);
+        return this.normal(data,p);
     }
 }
 module.exports = Model;

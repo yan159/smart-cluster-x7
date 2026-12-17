@@ -52,9 +52,7 @@ class Session {
             // Gear and speed immediately revoke permission. Coalesce other fast notifications.
             if (['statusGearboxDrive','DataPowerTrain2','statusCarSpeed2','statusEngineTemperature',
                 'basicDataSet','statusFESVehicleDynamicSwitchHMI'].includes(field)) {
-                this.deferPaint = true;
-                this.check();
-                this.deferPaint = false;
+                this.check(true);
             }
         });
         this.interval = setInterval(() => this.check(), 200);
@@ -166,7 +164,7 @@ class Session {
         } catch (_) { fail('Нет связи с картой'); }
     }
 
-    check() {
+    check(deferPaint) {
         const now = this.service.now(), data = this.values.read(now);
         this.model.update(data, this.p);
         if (this.drive && data.gear === 'D') this.wasDriving = true;
@@ -182,13 +180,16 @@ class Session {
             if (this.stopLayer && !items.length) this.stop('');
             if (!this.stopLayer && items.length && now >= this.retryAt) this.start('auto', now);
         }
-        if (this.lastPaint !== undefined && now - this.lastPaint < 180 && this.deferPaint) return;
+        if (this.lastPaint !== undefined && now - this.lastPaint < 180 && deferPaint) return;
         this.lastPaint = now;
         const speed = data.kmh === null ? '?' : data.kmh === 0 ? '0' : '>0';
         let status = this.note || (this.stopWatch ? this.reason(data) || 'Можно запустить тест' : 'Виджеты выключены');
-        if (this.stopWatch && this.p.auto && !this.note && data.ready) status = 'Авто. Карта без виджетов';
+        if (this.stopWatch && this.p.auto && !this.note && (data.ready || this.drive && data.gear === 'D')) {
+            status = data.kmh === null ? 'Нет сигнала скорости' : 'Авто. Карта без виджетов';
+        }
+        if (data.ready && this.note === 'Настройки доступны только в P при 0 км/ч') this.note = '';
         const first = this.items(now,data)[0];
-        const scene = first && first[3] === 'sport' ? 'Sport' : 'Прогрев';
+        const scene = first && ({sport:'Sport',city:'Город',highway:'Трасса'})[first[3]] || 'Прогрев';
         if (this.shown) status = this.kind === 'preview' ?
             'Тест. Осталось ' + Math.ceil((this.until - now) / 1000) + ' с' : 'Авто. ' + scene;
         const view = {
@@ -203,6 +204,10 @@ class Session {
             sport: 'Sport    ' + on(this.p.sport) + (data.sport ? '   Активен' : ''),
             units: 'Мощность    ' + (this.p.units === 'PS' ? 'л.с.' : 'кВт'),
             night: 'Затемнение ночью    ' + on(this.p.night),
+            base: 'Обычный вид    ' + ({map:'Карта',city:'Город',highway:'Трасса'})[this.p.base],
+            city: 'Город    ' + on(this.p.city),
+            highway: 'Трасса    ' + on(this.p.highway),
+            switching: 'Автопереход на трассу    ' + on(this.p.switching),
             saved: this.saved,
             reset: 'Вернуть исходные настройки'
         };
@@ -210,6 +215,11 @@ class Session {
             const value = Number.isInteger(data[k]) ? data[k] + ' °C' : 'нет данных';
             view[k] = labels[k] + '    ' + (!this.p[k] ? 'Выкл' : this.stopWatch ? value : 'Вкл');
             view[k+'Limit'] = labels[k] + '    скрыть выше ' + this.p[k+'Limit'] + ' °C';
+        }
+        const trip = {avg:['Средняя БК 1',' км/ч'],fuel:['Расход БК 1',' л/100 км'],range:['Запас хода',' км']};
+        for (const k of Object.keys(trip)) {
+            const value = Number.isFinite(data[k]) ? data[k]+trip[k][1] : 'нет данных';
+            view[k] = trip[k][0]+'    '+(!this.p[k] ? 'Выкл' : this.stopWatch ? value : 'Вкл');
         }
         const metrics = this.model.sport(data,this.p);
         const titles = {boost:'Наддув', power:'Мощность', torque:'Момент'};

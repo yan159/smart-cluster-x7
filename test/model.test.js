@@ -115,8 +115,8 @@ test('Layouts keep each corner fixed and leave the map center clear', () => {
         const boxes = strip.layout(items);
         assert.equal(boxes.length,layout === 'top' ? 1 : 3);
         for (const b of boxes) {
-            assert.ok(b.x >= 322 && b.y >= 24 && b.x+b.w <= 766 && b.y+42 <= 380);
-            assert.ok(b.x+b.w <= 470 || b.y+42 <= 66 || b.x >= 618);
+            assert.ok(b.x >= 284 && b.y >= 24 && b.x+b.w <= 766 && b.y+42 <= 380);
+            assert.ok(b.x+b.w <= 432 || b.y+42 <= 66 || b.x >= 618);
             assert.equal(strip.draw(b.items,b.w).length,b.w*42*4);
         }
         if (layout !== 'top') assert.deepEqual(strip.layout(items.slice(1)),boxes.slice(1));
@@ -210,4 +210,65 @@ test('Bad units, stale pressure, sentinel values and mismatched RPM never create
     assert.equal(r.read(1000).power,null);
     assert.equal(r.read(3000).boost,null);
     assert.equal(r.read(3000).night,false);
+});
+
+test('City and highway are independent and unsupported BC units are omitted', () => {
+    const r = new Readings(), m = new Model(), p = profile.normalize();
+    const trip = {speedAverage1BC1:461, consumptionAverage1BC1:104,
+        statusUnitOfMeasurementSpeedBC:'KM_S_H__KM',statusUnitOfMeasurementConsumptionBC:1};
+    r.receive('statusBordcomputerAverage',trip,0);
+    r.receive('statusRangeTankStatus',{range:475},0);
+    const d = r.read(0);
+    p.base = 'city';
+    assert.deepEqual(m.normal(d,p),[]);
+    p.highway = true;
+    assert.deepEqual(m.normal(d,p),[]);
+    p.city = true;
+    assert.deepEqual(m.normal(d,p).map(x=>x[1]),['46km/h','10.4L/100']);
+    p.fuel = false;
+    assert.equal(m.normal(d,p).length,1);
+    p.base = 'highway';
+    p.city = false;
+    assert.deepEqual(m.normal(d,p).map(x=>x[1]),['475km']);
+    assert.deepEqual(m.normal(r.read(2500),p),[]);
+    r.receive('statusBordcomputerAverage',Object.assign({},trip,
+        {statusUnitOfMeasurementSpeedBC:2,statusUnitOfMeasurementConsumptionBC:3}),1);
+    assert.equal(r.read(1).avg,null);
+    assert.equal(r.read(1).fuel,null);
+});
+
+test('Highway transition needs uninterrupted speed above 90 for 120 s and below 70 for 180 s', () => {
+    const m = new Model(), p = profile.normalize({ auto:true, highway:true, switching:true });
+    let t = 0;
+    const tick = (kmh, n=1, step=1000) => {
+        for (let i=0; i<n; i++) m.updateRoad({gear:'D', kmh, time:{kmh:t+=step}},p);
+    };
+    tick(95,119);
+    tick(90);
+    tick(99,119);
+    assert.equal(m.road,false);
+    tick(99,1,2600);
+    assert.equal(m.road,false);
+    tick(95,120);
+    assert.equal(m.road,true);
+    tick(65,180);
+    assert.equal(m.road,true);
+    tick(70);
+    tick(66,181);
+    assert.equal(m.road,false);
+    tick(99,121);
+    assert.equal(m.road,true);
+    p.highway = false;
+    tick(98);
+    assert.equal(m.road,false);
+});
+
+test('Every generated RHMI row is bound, has a label and a matching ID7 type', () => {
+    const ui = require('../apps/yan_smart_cluster/package/rhmiData/uiDescriptions/ID7/uiDescription.json');
+    let rows;
+    const s = new Session({},v=>{rows=v;},{now:()=>0});
+    s.check();
+    const names = Object.values(ui.containers['1'].components).filter(c=>c.type!=='title').map(c=>c.name);
+    assert.deepEqual(Object.keys(rows).sort(),names.sort());
+    assert.ok(Object.values(rows).every(v=>typeof v==='string' && v.length));
 });

@@ -131,6 +131,7 @@ test('ID7 only subscribes to the three fields without getters, even with generic
         'de.bmw.infrastructure.VehicleInformation': { statusGearboxDrive: 's', DataPowerTrain2: 's' },
         'de.bmw.infrastructure.analytics.BasicDataSet': { basicDataSet: 's' },
         'de.bmw.infotainment.vehicle.Vehicle2': { statusCarSpeed2: 'rs' },
+        'de.bmw.infotainment.KombiIF': { statusBordcomputerAverage:'rs', statusRangeTankStatus:'rs' },
         'de.bmw.infotainment.vehicle.CDS': { statusEngineTemperature: 'rs', statusEngineSpeed2: 'rs' },
         'de.bmw.infotainment.drivingexcitement.FES': { statusActualValueTorque2:'rs',
             statusSwitchDriveDynamicSport2:'rs', statusFESVehicleDynamicSwitchHMI:'rs' }
@@ -210,7 +211,7 @@ function packet(data) {
     return Buffer.concat([hdr, body]);
 }
 
-for (const mode of ['ok', 'id8', 'wrong size', 'bad length']) {
+for (const mode of ['ok', 'corners', 'id8', 'wrong size', 'bad length']) {
     test('Unix socket, fragmented renderer events: ' + mode, { timeout: 4000 }, async t => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(),'x7-'));
         const file = path.join(dir,'r.sock');
@@ -219,7 +220,9 @@ for (const mode of ['ok', 'id8', 'wrong size', 'bad length']) {
         await once(server, 'listening');
         let result, confirmed = false;
         const ended = new Promise(r => { result = r; });
-        const close = render.start(() => [['OIL','55°C']], result, () => { confirmed = true; }, file);
+        const rows = mode === 'corners' ? ['OIL','H2O','ATF'].map(k => [k,'55°C',0.6,'warm',false,'corners']) :
+            [['OIL','55°C']];
+        const close = render.start(() => rows, result, () => { confirmed = true; }, file);
         const [socket] = await once(server,'connection');
         t.after(() => {
             close();
@@ -247,10 +250,19 @@ for (const mode of ['ok', 'id8', 'wrong size', 'bad length']) {
                     }
                 }
                 if (msg.op === 'status') socket.write(packet({ev:'status',text: map + video + (confirmed ? turn : '')}));
-                if (msg.op === 'frame') socket.write(Buffer.concat(['stalled','shown'].map(state => packet({ev:'layer',ref:1,state}))));
+                if (msg.op === 'frame') socket.write(Buffer.concat(['stalled','shown'].map(state => packet({ev:'layer',ref:msg.data.readUInt32LE(0),state}))));
             }
         });
         const reason = await ended;
+        if (mode === 'corners') {
+            assert.equal(confirmed,true);
+            assert.match(reason,/занята/);
+            const layers = seen.filter(m => m.op==='layer');
+            assert.deepEqual(layers.map(l => [l.ref,l.x,l.y]), [[1,322,24],[2,618,24],[3,618,338]]);
+            assert.ok(layers.every(l => l.target==='map' && l.yield && !l.exclusive && !l.contend));
+            assert.deepEqual(seen.filter(m => m.op==='frame').map(f => f.data.length),Array(3).fill(14+148*42*4));
+            return;
+        }
         if (mode !== 'ok') {
             assert.deepEqual(seen.map(m => m.op), ['hello']);
             assert.match(reason, /ID7|размер/);

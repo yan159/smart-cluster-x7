@@ -6,7 +6,8 @@ const Session = require('./session.js');
 const { clock } = require('./signals.js');
 
 const keys = ['master', 'status', 'park', 'preview', 'auto', 'drive', 'layout', 'warmup', 'oil', 'coolant', 'atf',
-    'oilLimit', 'coolantLimit', 'atfLimit', 'sport', 'boost', 'power', 'torque', 'units', 'night', 'saved', 'reset'];
+    'oilLimit', 'coolantLimit', 'atfLimit', 'sport', 'boost', 'power', 'torque', 'units', 'night',
+    'base', 'city', 'avg', 'fuel', 'highway', 'range', 'switching', 'saved', 'reset'];
 function yes(v) { return v === true || v === 1 || v === 'true' || v === '1'; }
 
 class SmartCluster extends OnlineApp {
