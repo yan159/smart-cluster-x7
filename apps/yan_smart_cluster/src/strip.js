@@ -9,7 +9,20 @@ function rows(data, enabled) {
         .map(k => [names[k], String(data[k]) + '°C']);
 }
 
-function draw(items) {
+function layout(items) {
+    const mode = items[0][5] || 'top';
+    if (mode === 'top') return [{ x:322, y:24, w:width, items }];
+    const pos = mode === 'left' ? [[322,112],[322,164],[322,216]] :
+        [[322,24],[618,24],[618,338]];
+    const slots = { OIL:0, H2O:1, ATF:2, BOOST:0, POWER:1, TORQUE:2 };
+    return items.map(item => {
+        const xy = pos[slots[item[0]]];
+        return { x:xy[0], y:xy[1], w:148, items:[item] };
+    });
+}
+
+function draw(items, size) {
+    const width = size || 444;
     const rgba = Buffer.alloc(width * height * 4);
     function mask(key, x, y, ink) {
         const [start, w, h] = index[key];
@@ -67,4 +80,4 @@ function draw(items) {
     return rgba;
 }
 
-module.exports = { rows, draw, width, height };
+module.exports = { rows, draw, layout, width, height };

@@ -64,6 +64,14 @@ const builders = {
 };
 
 async function smoke() {
+    const original = process.cwd();
+    const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'x7-test-'));
+    process.chdir(dir);
+    process.on('exit', () => {
+        process.chdir(original);
+        for (const name of fs.readdirSync(dir)) fs.unlinkSync(path.join(dir,name));
+        fs.rmdirSync(dir);
+    });
     const state = ui.containers['1'];
     cells[state.name] = Object.assign(new EventEmitter(), { updateResources() {} });
     Object.keys(state.components).forEach(id => {

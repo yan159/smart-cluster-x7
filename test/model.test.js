@@ -107,3 +107,52 @@ test('Settings are locked without P, master always stops, failed map waits for f
     assert.equal(h.watches,0);
     assert.equal(h.opens,h.drops);
 });
+
+test('Layouts keep each corner fixed and leave the map center clear', () => {
+    const strip = require('../apps/yan_smart_cluster/src/strip.js');
+    for (const layout of ['top','left','corners']) {
+        const items = ['OIL','H2O','ATF'].map(k => [k,'105°C',1,'done',false,layout]);
+        const boxes = strip.layout(items);
+        assert.equal(boxes.length,layout === 'top' ? 1 : 3);
+        for (const b of boxes) {
+            assert.ok(b.x >= 322 && b.y >= 24 && b.x+b.w <= 766 && b.y+42 <= 380);
+            assert.ok(b.x+b.w <= 470 || b.y+42 <= 66 || b.x >= 618);
+            assert.equal(strip.draw(b.items,b.w).length,b.w*42*4);
+        }
+        if (layout !== 'top') assert.deepEqual(strip.layout(items.slice(1)),boxes.slice(1));
+    }
+});
+
+test('Driving is opt-in, lasts one trip and stops on conflicting signals', t => {
+    const h = rig(t);
+    h.temps(48,60);
+    h.s.press('auto');
+    h.drive('D',1);
+    assert.equal(h.s.stopLayer,null);
+    h.drive('P',0);
+    h.s.press('drive');
+    h.s.leave();
+    assert.equal(h.watches,1);
+    h.drive('D',24);
+    h.add('DataPowerTrain2',{statusGearSelectionDrive:'_3'});
+    assert.equal(h.read().length,2);
+    h.add('DataPowerTrain2',{statusGearSelectionDrive:'R'});
+    assert.equal(h.s.stopLayer,null);
+    h.add('DataPowerTrain2',{statusGearSelectionDrive:5});
+    assert.equal(h.read().length,2);
+    h.drive('P',0);
+    h.add('DataPowerTrain2',{statusGearSelectionDrive:3});
+    assert.equal(h.s.drive,false);
+    h.s.leave();
+    assert.equal(h.watches,0);
+});
+
+test('Fresh gear without speed cannot permit moving or parked overlays', () => {
+    const r = new Readings(), m = new Model(), p = profile.normalize();
+    r.receive('statusCarSpeed2',{speedVehicleCentreOfGravity:64},0);
+    r.receive('DataPowerTrain2',{statusGearSelectionDrive:5},2400);
+    r.receive('statusEngineTemperature',{temperatureEngineDrive:88},2400);
+    const d = r.read(2500);
+    m.update(d,p);
+    assert.deepEqual(m.auto(d,p,true),[]);
+});

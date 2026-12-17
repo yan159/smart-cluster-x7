@@ -24,6 +24,21 @@ class Session {
         this.note = '';
         this.retryAt = 0;
         this.generation = 0;
+        this.drive = false;
+    }
+
+    resume() {
+        if (this.p.auto && this.p.resume && !this.stopWatch) this.enable();
+    }
+
+    background() {
+        return !!(this.stopWatch && this.p.auto && this.drive);
+    }
+
+    leave() {
+        if (this.kind === 'preview') this.stop('');
+        if (!this.background()) this.disable();
+        else this.check();
     }
 
     enable() {
@@ -53,6 +68,8 @@ class Session {
 
     disable() {
         this.stop('');
+        this.drive = false;
+        this.wasDriving = false;
         clearInterval(this.interval);
         if (this.stopWatch) this.stopWatch();
         this.stopWatch = null;
@@ -72,7 +89,11 @@ class Session {
     }
 
     press(name) {
-        if (name === 'master') return this.stopWatch ? this.disable() : this.enable();
+        if (name === 'master') {
+            this.p.resume = !this.stopWatch && this.p.auto;
+            this.save();
+            return this.stopWatch ? this.disable() : this.enable();
+        }
         const now = this.service.now(), data = this.values.read(now);
         if (name === 'preview' && this.kind === 'preview') {
             this.stop('Тест остановлен');
@@ -85,12 +106,20 @@ class Session {
                 this.stop('');
                 this.start('preview', now);
             }
+        } else if (name === 'drive') {
+            if (!this.p.auto) this.note = 'Сначала включите автоматический показ';
+            else {
+                this.drive = !this.drive;
+                this.note = '';
+            }
         } else if (name === 'reset' || Object.prototype.hasOwnProperty.call(this.p, name)) {
             this.stop('');
             if (name === 'reset') {
                 this.p = profile.normalize();
                 this.model = new Model();
             } else profile.next(this.p, name);
+            if (!this.p.auto) this.drive = false;
+            this.p.resume = this.p.auto;
             this.retryAt = 0;
             this.save();
         }
@@ -102,7 +131,7 @@ class Session {
         if (this.kind === 'preview') {
             return now >= this.until || !data.ready ? [] : this.model.temperatures(data, this.p, true);
         }
-        return this.p.auto ? this.model.auto(data, this.p) : [];
+        return this.p.auto ? this.model.auto(data, this.p, this.drive) : [];
     }
 
     start(kind, now) {
@@ -134,6 +163,11 @@ class Session {
     check() {
         const now = this.service.now(), data = this.values.read(now);
         this.model.update(data, this.p);
+        if (this.drive && data.gear === 'D') this.wasDriving = true;
+        if (this.wasDriving && data.ready) {
+            this.drive = false;
+            this.wasDriving = false;
+        }
         if (this.kind === 'preview' && (now >= this.until || this.reason(data))) {
             this.stop(now >= this.until ? 'Тест завершен' : this.reason(data));
         }
@@ -153,6 +187,8 @@ class Session {
             park: this.stopWatch ? 'Селектор ' + data.gear + '     Скорость ' + speed + ' км/ч' : 'Настройки доступны на стоянке',
             preview: this.kind === 'preview' ? 'Остановить тест' : 'Показать на карте на 30 с',
             auto: 'Автоматический показ    ' + on(this.p.auto),
+            drive: 'Показ в D на эту поездку    ' + on(this.drive),
+            layout: 'Расположение    ' + ({top: 'Сверху',left: 'Слева',corners: 'По углам'})[this.p.layout],
             warmup: 'Прогрев    ' + on(this.p.warmup),
             saved: this.saved,
             reset: 'Вернуть исходные настройки'

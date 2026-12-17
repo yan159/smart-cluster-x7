@@ -5,7 +5,7 @@ const builders = require('oap-sdk/src/someip/someipBuilders');
 const Session = require('./session.js');
 const { clock } = require('./signals.js');
 
-const keys = ['master', 'status', 'park', 'preview', 'auto', 'warmup', 'oil', 'coolant', 'atf',
+const keys = ['master', 'status', 'park', 'preview', 'auto', 'drive', 'layout', 'warmup', 'oil', 'coolant', 'atf',
     'oilLimit', 'coolantLimit', 'atfLimit', 'saved', 'reset'];
 function yes(v) { return v === true || v === 1 || v === 'true' || v === '1'; }
 
@@ -18,11 +18,11 @@ class SmartCluster extends OnlineApp {
         this.presses = {};
         this.foregroundX7 = false;
         this.on('initialized', () => this.setupX7().catch(() => this.exitX7()));
-        this.on('entryPointExecute', id => this.openX7(id).catch(() => this.hideX7()));
+        this.on('entryPointExecute', id => this.openX7(id).catch(() => { this.x7.disable(); this.hideX7(); }));
         this.on('changeVisibility', ev => {
             if (ev && ev.visible !== undefined && !yes(ev.visible)) this.hideX7();
         });
-        this.on('error', () => this.hideX7());
+        this.on('error', () => { this.x7.disable(); this.hideX7(); });
         this.on('shutdown', () => this.exitX7());
     }
 
@@ -79,20 +79,25 @@ class SmartCluster extends OnlineApp {
 
     showX7() {
         if (this.endingX7) return;
+        this.backgroundX7 = false;
         this.foregroundX7 = true;
         if (!this.readyX7 || this.reportedX7) return;
         this.reportedX7 = true;
         Promise.all([this.registerActive(), this.registerHmiVisible()]).catch(() => this.hideX7());
         this.written = {};
+        this.x7.resume();
         this.x7.check();
     }
 
     hideX7() {
         this.foregroundX7 = false;
-        this.x7.disable();
+        this.backgroundX7 = this.x7.background();
+        this.x7.leave();
         if (this.reportedX7) {
             this.reportedX7 = false;
-            Promise.all([this.unregisterHmiVisible(), this.registerInactive()]).catch(() => {});
+            const reports = [this.unregisterHmiVisible()];
+            if (!this.x7.background()) reports.push(this.registerInactive());
+            Promise.all(reports).catch(() => this.x7.disable());
         }
     }
 
@@ -104,7 +109,14 @@ class SmartCluster extends OnlineApp {
     }
 
     paint(view) {
-        if (!this.readyX7 || !this.foregroundX7) return;
+        if (!this.readyX7 || !this.foregroundX7) {
+            if (this.backgroundX7 && !this.x7.background()) {
+                this.backgroundX7 = false;
+                this.x7.disable();
+                Promise.resolve(this.registerInactive()).catch(() => {});
+            }
+            return;
+        }
         keys.forEach(name => {
             if (view[name] === this.written[name]) return;
             this.written[name] = view[name];
@@ -116,6 +128,7 @@ class SmartCluster extends OnlineApp {
     exitX7() {
         if (this.endingX7) return;
         this.endingX7 = true;
+        this.x7.disable();
         this.hideX7();
         Promise.resolve().then(() => this.destroyBundles()).catch(() => {}).then(() => process.exit(0));
     }

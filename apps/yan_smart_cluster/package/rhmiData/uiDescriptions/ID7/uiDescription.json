@@ -135,6 +135,50 @@
         },
         "16": {
           "type": "button",
+          "name": "drive",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Показ в D на эту поездку",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "17": {
+          "type": "button",
+          "name": "layout",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Расположение",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "18": {
+          "type": "button",
           "name": "warmup",
           "properties": {
             "Visible": {
@@ -155,7 +199,7 @@
             }
           ]
         },
-        "17": {
+        "19": {
           "type": "button",
           "name": "oil",
           "properties": {
@@ -177,7 +221,7 @@
             }
           ]
         },
-        "18": {
+        "20": {
           "type": "button",
           "name": "coolant",
           "properties": {
@@ -199,7 +243,7 @@
             }
           ]
         },
-        "19": {
+        "21": {
           "type": "button",
           "name": "atf",
           "properties": {
@@ -221,7 +265,7 @@
             }
           ]
         },
-        "20": {
+        "22": {
           "type": "button",
           "name": "oilLimit",
           "properties": {
@@ -243,7 +287,7 @@
             }
           ]
         },
-        "21": {
+        "23": {
           "type": "button",
           "name": "coolantLimit",
           "properties": {
@@ -265,7 +309,7 @@
             }
           ]
         },
-        "22": {
+        "24": {
           "type": "button",
           "name": "atfLimit",
           "properties": {
@@ -287,7 +331,7 @@
             }
           ]
         },
-        "23": {
+        "25": {
           "type": "label",
           "name": "saved",
           "properties": {
@@ -309,7 +353,7 @@
             }
           ]
         },
-        "24": {
+        "26": {
           "type": "button",
           "name": "reset",
           "properties": {

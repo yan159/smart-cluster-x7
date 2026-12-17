@@ -31,18 +31,20 @@ function send(socket, type, body) {
     socket.write(Buffer.concat([header, body]));
 }
 
-// One connection owns one short preview. Closing it removes only our layer.
+// One connection owns all cards in the current view. A closed connection removes them together.
 function start(getRows, stop, shown, path) {
     const socket = net.createConnection(path || SOCKET);
-    let closed = false, hello = false, pending = false, layer = false, confirmed = false;
-    let ack;
-    let chunk = Buffer.alloc(0), previous = '', sequence = 0, timeout, poll;
+    let closed = false, hello = false, pending = false;
+    const active = new Map();
+    let nextRef = 1;
+    let chunk = Buffer.alloc(0), sequence = 0, timeout, poll;
     function close() {
         if (closed) return;
         closed = true;
         clearTimeout(timeout);
         clearInterval(poll);
-        clearTimeout(ack);
+        active.forEach(l => clearTimeout(l.ack));
+        active.clear();
         socket.destroy();
     }
     function fail(reason) {
@@ -68,21 +70,34 @@ function start(getRows, stop, shown, path) {
         if (reason) return fail(reason);
         const items = getRows();
         if (closed || !items.length) return fail('Нет свежих данных');
-        const key = JSON.stringify(items);
-        if (previous === key) return;
-        if (!layer) {
-            json({ op: 'layer', ref: 1, target: 'map', kind: 'image', class: 'overlay',
-                x: (1088 - strip.width) / 2, y: 24, w: strip.width, h: strip.height,
-                iw: strip.width, ih: strip.height, fps: 2, z: 0,
-                contend: 0, exclusive: 0, yield: 1, guide_hold: 1 });
-            layer = true;
-            ack = setTimeout(() => fail('Нет подтверждения показа'), 2000);
+        const boxes = strip.layout(items);
+        const geometry = b => [b.x, b.y, b.w].join(',');
+        for (const [ref, l] of active) {
+            if (!boxes.some(b => geometry(b) === l.geometry)) {
+                clearTimeout(l.ack);
+                active.delete(ref);
+                json({ op:'drop', ref });
+            }
         }
-        const frame = Buffer.alloc(14);
-        frame.writeUInt32LE(1, 0);
-        frame.writeUInt32LE(++sequence, 4);
-        send(socket, 'F', Buffer.concat([frame, strip.draw(items)]));
-        previous = key;
+        for (const box of boxes) {
+            let l = Array.from(active.values()).find(v => v.geometry === geometry(box));
+            if (!l) {
+                const ref = nextRef++;
+                l = { ref, geometry: geometry(box), confirmed:false };
+                active.set(ref,l);
+                json({ op:'layer', ref, target:'map', kind:'image', class:'overlay',
+                    x:box.x, y:box.y, w:box.w, h:strip.height, iw:box.w, ih:strip.height,
+                    fps:2, z:0, contend:0, exclusive:0, yield:1, guide_hold:1 });
+                l.ack = setTimeout(() => fail('Нет подтверждения показа'),2000);
+            }
+            const key = JSON.stringify(box.items);
+            if (key === l.previous) continue;
+            const frame = Buffer.alloc(14);
+            frame.writeUInt32LE(l.ref, 0);
+            frame.writeUInt32LE(++sequence, 4);
+            send(socket, 'F', Buffer.concat([frame,strip.draw(box.items, box.w)]));
+            l.previous = key;
+        }
     }
     function event(ev) {
         if (ev.ev === 'hello') {
@@ -99,12 +114,13 @@ function start(getRows, stop, shown, path) {
             refresh(ev.text);
         } else if (ev.ev === 'target' && ev.target === 'map' && ev.state !== 'shown') {
             fail('Карта скрыта');
-        } else if (ev.ev === 'layer' && ev.ref === 1 && layer) {
+        } else if (ev.ev === 'layer' && active.has(ev.ref)) {
+            const l = active.get(ev.ref);
             if (ev.state === 'shown') {
-                clearTimeout(ack);
-                confirmed = true;
-                shown();
-            } else if (confirmed || (ev.state !== 'waiting' && ev.state !== 'stalled')) {
+                clearTimeout(l.ack);
+                l.confirmed = true;
+                if (Array.from(active.values()).every(v => v.confirmed)) shown();
+            } else if (l.confirmed || (ev.state !== 'waiting' && ev.state !== 'stalled')) {
                 fail('Показ прерван');
             }
         } else if (ev.ev === 'error' || ev.ev === 'quarantine' ||

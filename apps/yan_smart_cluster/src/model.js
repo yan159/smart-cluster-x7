@@ -34,13 +34,13 @@ class Model {
             const t = data[key], limit = p[key+'Limit'];
             if (!p[key] || !Number.isInteger(t) || data.time[key] < this.since) continue;
             if (!preview && (!p.warmup || this.warm[key].done)) continue;
-            items.push([symbols[key], t+'°C', t / limit, t > limit ? 'done' : 'warm', false]);
+            items.push([symbols[key], t+'°C', t / limit, t > limit ? 'done' : 'warm', false, p.layout]);
         }
         return items;
     }
 
-    auto(data, p) {
-        if (!data.ready) return [];
+    auto(data, p, drive) {
+        if (!data.ready && !(drive && data.gear === 'D' && data.kmh !== null)) return [];
         return this.temperatures(data, p, false);
     }
 }

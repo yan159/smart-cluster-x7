@@ -44,9 +44,20 @@ class Readings {
         const car = get('statusCarSpeed2');
         const speed = car && car.speedVehicleCentreOfGravity;
         const values = [];
-        if (stage) values.push([1, 'P'].indexOf(stage.statusActualStageDrive) >= 0);
-        if (selection) values.push([3, 'P'].indexOf(selection.statusGearSelectionDrive) >= 0);
-        const park = values.length > 0 && values.every(Boolean);
+        if (stage) {
+            const v = stage.statusActualStageDrive;
+            values.push(Number.isInteger(v) ? ['?', 'P','R','N','D'][v] :
+                ['P','R','N','D'].includes(v) ? v : '?');
+        }
+        if (selection) {
+            const v = selection.statusGearSelectionDrive;
+            const drive = Number.isInteger(v) && v >= 5 && v <= 13 ||
+                typeof v === 'string' && /^_[1-9]$/.test(v);
+            values.push(drive ? 'D' : [3,'P'].includes(v) ? 'P' :
+                [1,'N'].includes(v) ? 'N' : [2,'R'].includes(v) ? 'R' : '?');
+        }
+        const gear = values[0] && values.every(v => v === values[0]) ? values[0] : '?';
+        const park = gear === 'P';
         const temp = get('statusEngineTemperature') || {};
         const box = get('basicDataSet') || {};
         const kmh = Number.isInteger(speed) && speed >= 0 && speed < 65535 ? speed / 64 : null;
@@ -55,7 +66,7 @@ class Readings {
         return {
             time: { oil: engineAt && engineAt.time, coolant: engineAt && engineAt.time, atf: boxAt && boxAt.time },
             ready: park && kmh === 0,
-            gear: !values.length ? '?' : park ? 'P' : 'P не подтвержден',
+            gear,
             kmh,
             oil: temperature(temp.temperatureEngineOilDrive),
             coolant: temperature(temp.temperatureEngineDrive),
