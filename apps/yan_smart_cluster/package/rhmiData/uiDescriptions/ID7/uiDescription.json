@@ -1,0 +1,183 @@
+{
+  "schemaVersion": "1.3.0",
+  "containers": {
+    "1": {
+      "type": "state",
+      "name": "ST_X7",
+      "components": {
+        "10": {
+          "type": "title",
+          "name": "xTitle",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "SID_X7_TITLE",
+                "type": "StringId"
+              }
+            }
+          ]
+        },
+        "11": {
+          "type": "button",
+          "name": "master",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Включить Smart Cluster",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "12": {
+          "type": "label",
+          "name": "status",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 0,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Виджеты выключены",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "13": {
+          "type": "label",
+          "name": "park",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 0,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Для проверки выберите P",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "14": {
+          "type": "button",
+          "name": "preview",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Показать на карте на 30 с",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "15": {
+          "type": "button",
+          "name": "oil",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Масло двигателя",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "16": {
+          "type": "button",
+          "name": "coolant",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Антифриз",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "17": {
+          "type": "button",
+          "name": "atf",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Масло АКПП",
+                "type": "Text"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

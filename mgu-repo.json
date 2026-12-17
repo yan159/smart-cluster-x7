@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "components": [
+    {
+      "id": "yan_smart_cluster",
+      "kind": "app",
+      "path": "apps/yan_smart_cluster",
+      "build": "unit",
+      "mguHmi": [
+        "ID7"
+      ],
+      "title": "Smart Cluster X7",
+      "description": "Тест температур на карте Maps on Cluster в положении P. Только iDrive 7.",
+      "uninstallable": true
+    }
+  ]
+}

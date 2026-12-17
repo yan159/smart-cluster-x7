@@ -1,0 +1,224 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const net = require('node:net');
+const os = require('node:os');
+const path = require('node:path');
+const { once } = require('node:events');
+const { Readings, watch } = require('../apps/yan_smart_cluster/src/signals.js');
+const Session = require('../apps/yan_smart_cluster/src/session.js');
+const render = require('../apps/yan_smart_cluster/src/render.js');
+const strip = require('../apps/yan_smart_cluster/src/strip.js');
+
+function parked(add) {
+    add('statusGearboxDrive', { statusActualStageDrive: 1 });
+    add('statusCarSpeed2', { speedVehicleCentreOfGravity: 0 });
+    add('statusEngineTemperature', { temperatureEngineOilDrive: 103, temperatureEngineDrive: 118 });
+}
+
+test('Fresh, unambiguous P and zero speed are both required', () => {
+    const r = new Readings();
+    const add = (key, v) => r.receive(key, v, 10);
+    assert.equal(r.read(10).ready, false);
+    parked(add);
+    assert.equal(r.read(2509).ready, true);
+    assert.equal(r.read(2510).ready, false);
+    for (const raw of [1, 65535, '0', null, -1, false]) {
+        add('statusCarSpeed2', { speedVehicleCentreOfGravity: raw });
+        assert.equal(r.read(10).ready, false);
+    }
+    parked(add);
+    for (const raw of ['D', 'NP', 2, 4, 1, null]) {
+        add('DataPowerTrain2', { statusGearSelectionDrive: raw });
+        assert.equal(r.read(10).ready, false);
+    }
+    add('DataPowerTrain2', { statusGearSelectionDrive: 3 });
+    assert.equal(r.read(10).ready, true);
+    add('statusGearboxDrive', { statusActualStageDrive: 'R' });
+    assert.equal(r.read(10).ready, false);
+});
+
+test('Unknown, expired and fixed gearbox values stay blank', () => {
+    const r = new Readings();
+    const add = (key, v) => r.receive(key, v, 0);
+    parked(add);
+    add('basicDataSet', { valueTemperatureTransmissionOil: 98 });
+    add('basicDataSet', { valueTemperatureTransmissionOil: 98 });
+    const flags = { atf: true, oil: true, coolant: true };
+    assert.deepEqual(strip.rows(r.read(0), flags), [['OIL','55°C'], ['H2O','70°C']]);
+    add('basicDataSet', { valueTemperatureTransmissionOil: 99 });
+    assert.equal(r.read(0).atf, 51);
+    add('statusEngineTemperature', { temperatureEngineOilDrive: 255, temperatureEngineDrive: null });
+    assert.deepEqual(strip.rows(r.read(0), flags), [['ATF','51°C']]);
+    assert.deepEqual(strip.rows(r.read(2500), flags), []);
+    assert.equal(strip.draw([['OIL','-48°C'], ['ATF','206°C']]).length, 444 * 42 * 4);
+});
+
+function harness(t) {
+    let now = 0, receive;
+    const h = { starts: 0, drops: 0, watches: 0 };
+    const s = h.session = new Session({}, view => { h.view = view; }, {
+        now: () => now,
+        watch: (_, cb) => { receive = cb; h.watches++; return () => { h.watches--; }; },
+        start: (read, fail, shown) => {
+            h.starts++;
+            h.read = read;
+            h.fail = fail;
+            h.shown = shown;
+            return () => { h.drops++; };
+        }
+    });
+    h.advance = ms => { now += ms; s.check(); };
+    h.add = (k,v) => receive(k,v,now);
+    h.begin = () => { s.press('master'); parked(h.add); s.press('preview'); };
+    t.after(() => s.disable());
+    return h;
+}
+
+test('Default off, per-metric switches, master off and no automatic replay', t => {
+    const h = harness(t), s = h.session;
+    s.press('preview');
+    assert.equal(h.starts + h.watches, 0);
+    s.press('coolant');
+    h.begin();
+    assert.deepEqual(h.read(), [['OIL','55°C']]);
+    s.press('oil');
+    assert.equal(h.drops, 1);
+    s.press('preview');
+    assert.equal(h.starts, 1);
+    s.press('oil');
+    s.press('preview');
+    s.press('master');
+    assert.equal(h.drops, 2);
+    assert.equal(h.watches, 0);
+    s.press('master');
+    s.press('preview');
+    assert.equal(h.starts, 2);
+    parked(h.add);
+    assert.equal(h.starts, 2);
+});
+
+for (const why of ['speed', 'selector', 'stale', 'timeout', 'disconnect', 'cancel']) {
+    test('Preview stops on ' + why, t => {
+        const h = harness(t);
+        h.begin();
+        assert.equal(h.starts, 1);
+        h.shown();
+        if (why === 'speed') h.add('statusCarSpeed2', { speedVehicleCentreOfGravity: 1 });
+        if (why === 'selector') h.add('statusGearboxDrive', { statusActualStageDrive: 'D' });
+        if (why === 'stale') h.advance(2500);
+        if (why === 'timeout') {
+            for (let i = 0; i < 29; i++) { h.advance(1000); parked(h.add); }
+            assert.equal(h.drops, 0);
+            h.advance(1000);
+        }
+        if (why === 'disconnect') h.fail('lost');
+        if (why === 'cancel') h.session.press('preview');
+        parked(h.add);
+        assert.equal(h.drops, 1);
+        assert.equal(h.starts, 1);
+        assert.deepEqual(h.read(), []);
+    });
+}
+
+test('A late getter cannot overwrite a gear notification', async t => {
+    let notify, answer;
+    const samples = [];
+    const close = watch({
+        buildTypedProxy: async () => ({
+            init() {}, waitUntilAvailable() {}, shutdown() {},
+            statusGearboxDrive: {
+                subscribe(cb) { notify = cb; },
+                getValue() { return new Promise(r => { answer = r; }); }
+            }
+        })
+    }, (field,v) => samples.push(v));
+    t.after(close);
+    await new Promise(r => setImmediate(r));
+    notify('D');
+    answer('P');
+    await new Promise(r => setImmediate(r));
+    close();
+    notify('P');
+    assert.deepEqual(samples, ['D']);
+});
+
+const map = 'target map: slot 0x100 scene 0x10004f0 1088x480: shown (ours)\n';
+const video = 'layer 7 video of waze-on-cluster on map, content z 0, guide_hold 0: shown\n';
+const turn = 'layer 9 image of waze-on-cluster on map, content z 1: shown\n';
+test('Requires one map feed and yields to other layers', () => {
+    assert.equal(render.inspect(map + video), '');
+    for (const bad of [map, video, map + video + turn, map + video + video,
+        map.replace('shown','hidden') + video, map + video.replace('shown','stalled')]) {
+        assert.ok(render.inspect(bad));
+    }
+});
+
+function packet(data) {
+    const body = Buffer.from('J' + JSON.stringify(data));
+    const hdr = Buffer.alloc(4);
+    hdr.writeUInt32LE(body.length);
+    return Buffer.concat([hdr, body]);
+}
+
+for (const mode of ['ok', 'id8', 'wrong size', 'bad length']) {
+    test('Unix socket, fragmented renderer events: ' + mode, { timeout: 4000 }, async t => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(),'x7-'));
+        const file = path.join(dir,'r.sock');
+        const server = net.createServer();
+        server.listen(file);
+        await once(server, 'listening');
+        let result, confirmed = false;
+        const ended = new Promise(r => { result = r; });
+        const close = render.start(() => [['OIL','55°C']], result, () => { confirmed = true; }, file);
+        const [socket] = await once(server,'connection');
+        t.after(() => {
+            close();
+            socket.destroy();
+            server.close();
+            fs.rmSync(dir,{recursive:true,force:true});
+        });
+        const seen = [];
+        let buf = Buffer.alloc(0);
+        socket.on('data', b => {
+            buf = Buffer.concat([buf,b]);
+            while (buf.length >= 4 && buf.length >= 4 + buf.readUInt32LE(0)) {
+                const len = buf.readUInt32LE(0);
+                const data = buf.slice(5,4+len);
+                const msg = buf[4] === 74 ? JSON.parse(data) : { op:'frame', data };
+                seen.push(msg);
+                buf = buf.slice(4+len);
+                if (msg.op === 'hello') {
+                    const hello = packet({ev:'hello',proto:1,backend:mode === 'id8' ? 'id8' : 'id7',
+                        targets:mode === 'wrong size' ? 'map:874x749' : 'map:1088x480,panel:1920x720'});
+                    if (mode === 'bad length') socket.write(Buffer.alloc(4,255));
+                    else {
+                        socket.write(hello.slice(0,2));
+                        setImmediate(() => socket.write(hello.slice(2)));
+                    }
+                }
+                if (msg.op === 'status') socket.write(packet({ev:'status',text: map + video + (confirmed ? turn : '')}));
+                if (msg.op === 'frame') socket.write(Buffer.concat(['stalled','shown'].map(state => packet({ev:'layer',ref:1,state}))));
+            }
+        });
+        const reason = await ended;
+        if (mode !== 'ok') {
+            assert.deepEqual(seen.map(m => m.op), ['hello']);
+            assert.match(reason, /ID7|размер/);
+            return;
+        }
+        assert.match(reason, /занята/);
+        assert.equal(confirmed,true);
+        assert.deepEqual(seen.map(m => m.op), ['hello','status','layer','frame','status']);
+        const layer = seen[2], frame = seen[3].data;
+        assert.equal(layer.target,'map');
+        assert.equal(layer.exclusive + layer.contend,0);
+        assert.equal(layer.yield,1);
+        assert.ok(layer.x >= 0 && layer.y >= 0 && layer.x+layer.w <= 1088 && layer.y+layer.h <= 480);
+        assert.equal(frame.readUInt32LE(0),1);
+        assert.equal(frame.readUInt16LE(12),0);
+        assert.deepEqual(frame.slice(14),strip.draw([['OIL','55°C']]));
+    });
+}
