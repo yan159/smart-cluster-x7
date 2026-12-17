@@ -41,3 +41,43 @@ test('Warm-up, target and Sport use distinct scales. Trip cards have no scale', 
     }
     for (const style of ['city','highway']) assert.deepEqual(rgb(style,false,0),rgb(style,false,1));
 });
+
+const appearance = require('../apps/yan_smart_cluster/src/appearance');
+const profile = require('../apps/yan_smart_cluster/src/profile');
+
+test('All placements and scales keep cards separated within the map, including fallback slots', () => {
+    const cards = [['OIL','60°C'],['H2O','70°C'],['ATF','31°C']];
+    const p = profile.normalize();
+    let checked=0;
+    for (const mode of ['corners','left','top']) for (const size of [124,148,172]) {
+        for (let i=0;i<343;i++) {
+            let n=i;
+            const positions={};
+            for (const row of cards) { positions[row[0]]=n%7; n=Math.floor(n/7); }
+            p.comfortLook = appearance.normalize({size,positions},false);
+            const items = appearance.decorate(cards.map(row=>row.concat([0.6,'warm',false,mode])),p,false);
+            const boxes = strip.layout(items,'map');
+            for (const a of boxes) {
+                assert.ok(a.x>=284 && a.x+a.w<=804 && a.y>=24 && a.y+a.h<=390);
+                for (const b of boxes) if (a!==b) {
+                    assert.ok(a.x+a.w<=b.x || b.x+b.w<=a.x || a.y+a.h<=b.y || b.y+b.h<=a.y);
+                }
+            }
+            checked++;
+        }
+    }
+    assert.equal(checked,3087);
+});
+
+test('Background opacity leaves the digits clear. Minimal, M and Classic render differently', () => {
+    const p = profile.normalize();
+    const frame = (theme,opacity) => {
+        p.comfortLook = appearance.normalize({theme,opacity},false);
+        return strip.draw(appearance.decorate([['OIL','80°C',1,'done',false,'corners']],p,false),148);
+    };
+    const full = frame('Classic',100), dim = frame('Classic',60);
+    assert.ok(full[(22*148+45)*4+3]>dim[(22*148+45)*4+3]);
+    assert.ok(dim.some((v,i)=>i%4===3 && v===255 && full[i]===255 && i<148*30*4));
+    assert.notDeepEqual(full,frame('Minimal',100));
+    assert.notDeepEqual(full,frame('BMW M',100));
+});

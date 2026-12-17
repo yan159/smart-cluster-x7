@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "yan_smart_cluster",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "tree": "package",
   "modules": [
     "src/main.js",
@@ -10,6 +10,7 @@
     "src/health.js",
     "src/trip.js",
     "src/history.js",
+    "src/appearance.js",
     "src/profile.js",
     "src/signals.js",
     "src/render.js",

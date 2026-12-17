@@ -5,7 +5,7 @@ const builders = require('oap-sdk/src/someip/someipBuilders');
 const Session = require('./session.js');
 const { clock } = require('./signals.js');
 
-const keys = ['master', 'status', 'park', 'replaceMap', 'summary', 'archive', 'health', 'layout', 'temperatures', 'oil', 'coolant', 'atf', 'warmInfo', 'oilLimit', 'coolantLimit', 'atfLimit', 'sport', 'boost', 'power', 'torque', 'graph', 'peaks', 'units', 'night', 'base', 'city', 'cityCounter', 'speedSource', 'avg', 'fuel', 'highway', 'highwayFuel', 'range', 'switching', 'endurance', 'rest', 'driving', 'keepTrips', 'erase', 'saved', 'reset'];
+const keys = ['master', 'status', 'park', 'replaceMap', 'summary', 'archive', 'health', 'layout', 'temperatures', 'oil', 'coolant', 'atf', 'warmInfo', 'oilLimit', 'coolantLimit', 'atfLimit', 'sport', 'boost', 'power', 'torque', 'graph', 'peaks', 'units', 'night', 'base', 'city', 'cityCounter', 'speedSource', 'avg', 'fuel', 'highway', 'highwayFuel', 'range', 'switching', 'endurance', 'rest', 'driving', 'editLook', 'theme', 'size', 'opacity', 'widget', 'position', 'resetLook', 'keepTrips', 'erase', 'saved', 'reset'];
 function yes(v) { return v === true || v === 1 || v === 'true' || v === '1'; }
 
 class SmartCluster extends OnlineApp {

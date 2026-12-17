@@ -1,5 +1,6 @@
 'use strict';
 
+const appearance = require('./appearance.js');
 const fs = require('fs');
 const path = require('path');
 
@@ -23,6 +24,8 @@ function normalize(input) {
     for (const key of Object.keys(choices)) {
         p[key] = choices[key].includes(source[key]) ? source[key] : choices[key][0];
     }
+    p.comfortLook = appearance.normalize(source.comfortLook,false);
+    p.sportLook = appearance.normalize(source.sportLook,true);
     // Older releases persisted the master only when automatic display was selected.
     if (source.enabled === undefined) p.enabled = source.auto === true && source.resume === true;
     if (source.temperatures === undefined && source.warmup === false) p.temperatures = 'off';

@@ -719,3 +719,67 @@ test('History is opt-in, parked once per trip, limited to ten summaries, clear n
     h.s.press('erase');
     assert.deepEqual(archive.read(),[]);
 });
+
+test('Comfort and Sport looks restore separately. Changing a parked profile does not change the car mode', t => {
+    const h = rig(t);
+    h.temps(50,45);
+    h.s.press('size');
+    h.s.press('opacity');
+    h.s.press('position');
+    h.s.press('widget');
+    h.s.press('position');
+    assert.deepEqual(h.s.p.comfortLook.positions,{H2O:1});
+    h.s.press('editLook');
+    assert.match(h.view.editLook,/Sport/);
+    h.s.press('theme');
+    h.s.press('size');
+    h.s.press('size');
+    assert.equal(h.read('map')[0][7].theme,'Classic');
+    assert.equal(h.read('map')[0][7].size,172);
+    assert.equal(h.read('map')[0][7].opacity,80);
+    h.drive('D',30);
+    sportInputs(h);
+    assert.equal(h.read('map')[0][7].theme,'Minimal');
+    assert.equal(h.read('map')[0][7].size,124);
+    h.s.press('resetLook');
+    assert.equal(h.s.p.sportLook.theme,'Minimal');
+    assert.deepEqual(profile.normalize(JSON.parse(JSON.stringify(h.s.p))),h.s.p);
+    h.drive('P',0);
+    h.s.press('resetLook');
+    assert.equal(h.s.p.sportLook.theme,'BMW M');
+    assert.equal(h.s.p.comfortLook.opacity,80);
+});
+
+test('Parked report expires without taking focus and is revoked on gear change', t => {
+    const h=rig(t);
+    h.drive('D',36);
+    sportInputs(h);
+    h.temps(86,90);
+    h.wait(1000);
+    h.drive('D',36);
+    h.drive('P',0);
+    h.wait(200);
+    assert.match(h.view.status,/Макс. масло/);
+    assert.match(h.view.park,/500 Нм/);
+    for (let i=0;i<12;i++) { h.drive('P',0); h.wait(1000); }
+    assert.doesNotMatch(h.view.status,/Макс. масло/);
+    h.s.press('summary');
+    assert.match(h.view.status,/Макс. масло/);
+    h.drive('R',0);
+    h.wait(200);
+    assert.doesNotMatch(h.view.status,/Макс. масло/);
+    assert.equal(h.s.summaryOpen,false);
+});
+
+test('A missing sensor during the completion notice cancels it, as does a late cold ATF reading', () => {
+    const p=profile.normalize({enabled:true}), m=new Model();
+    function step(t,oil,atf) {
+        m.update({ready:true,oil,atf,time:{oil:t,atf:t}},p);
+        return m.notice(t,p);
+    }
+    step(0,40);
+    for (let sec=1;sec<=5;sec++) assert.equal(step(sec*1000,82),false);
+    assert.equal(step(6000,82),true);
+    assert.equal(step(6100,null),false);
+    assert.equal(step(6200,82,30),false);
+});

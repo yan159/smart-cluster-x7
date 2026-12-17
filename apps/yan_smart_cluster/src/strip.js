@@ -15,13 +15,28 @@ function layout(items, view) {
         return [{ x:(1088-w)/2, y:180, w, h:120, items }];
     }
     const mode = items[0][5] || 'top';
-    if (mode === 'top') return [{ x:322, y:24, w:width, items }];
-    const pos = mode === 'left' ? [[284,112],[284,164],[284,216]] :
-        [[322,24],[618,24],[618,338]];
+    const w = (items[0][7] || {}).size || 148;
+    const h = Math.round(42*w/148);
+    const full = w * 3, x = (1088-full)/2;
+    const custom = items.some(item=>item[7] && item[7].slot);
+    if (!custom && mode === 'top') return [{ x, y:24, w:full, h, iw:444, ih:42, items }];
+    const anchors = [null,[x,24],[x+w,24],[x+2*w,24],[x,338],[x+2*w,338],
+        [284,164],[284,164-h-10],[284,164+h+10]];
     const slots = { OIL:0, H2O:1, ATF:2, BOOST:0, POWER:1, TORQUE:2 };
-    return items.map(item => {
-        const xy = pos[slots[item[0]]];
-        return { x:xy[0], y:xy[1], w:148, items:[item] };
+    const used = new Set();
+    const selected = items.map(item=>{
+        const slot = (item[7] || {}).slot;
+        if (!slot || used.has(slot)) return 0;
+        used.add(slot);
+        return slot;
+    });
+    return items.map((item,i) => {
+        const n = slots[item[0]] === undefined ? i : slots[item[0]];
+        const pref = (mode === 'left' ? [7,6,8] : mode === 'top' ? [1,2,3] : [1,3,5])[n];
+        const slot = selected[i] || [pref,1,3,5,2,4,6].find(id=>!used.has(id));
+        used.add(slot);
+        const xy = anchors[slot];
+        return { x:xy[0], y:xy[1], w, h, iw:148, ih:42, items:[item] };
     });
 }
 
@@ -30,6 +45,8 @@ function draw(items, size, boxHeight) {
     const height = large ? 120 : 42;
     const step = large ? 200 : 148;
     const width = size || 444;
+    const look = items[0][7] || { theme:'BMW M',opacity:100 };
+    const minimal = look.theme === 'Minimal', motorsport = look.theme === 'BMW M';
     const rgba = Buffer.alloc(width * height * 4);
     function mask(key, x, y, ink) {
         const [start, w, h] = index[key];
@@ -45,12 +62,17 @@ function draw(items, size, boxHeight) {
                     }
                     rgba[off+3] = Math.max(rgba[off+3], a);
                 } else {
-                    const edge = Math.max(0, a - 190);
+                    const edge = minimal ? 0 : Math.max(0, a - 190);
                     const shade = 40 * row / h;
                     rgba[off] = 13 - shade / 5 + edge * 0.8;
                     rgba[off+1] = 26 - shade / 2 + edge * 0.96;
                     rgba[off+2] = 39 - shade / 2 + edge * 1.14;
-                    rgba[off+3] = Math.min(244, Math.round(a * 1.24));
+                    if (minimal) rgba[off] = rgba[off+1] = rgba[off+2] = 8;
+                    if (motorsport && col < 4 && !large) {
+                        const band = [[65,185,251],[69,93,222],[243,54,74]][Math.floor(row*3/h)];
+                        rgba.set(band,off);
+                    }
+                    rgba[off+3] = Math.round(Math.min(244,a*1.24)*look.opacity/100);
                 }
             }
         }
@@ -63,7 +85,7 @@ function draw(items, size, boxHeight) {
         const plain = style === 'city' || style === 'highway' || style === 'travel';
         const white = tone([250,252,255]), silver = tone([214,230,244]);
         const heat = Math.max(0, Math.min(1, (level-0.45)/0.55));
-        const accent = tone(style === 'sport' ? [255,74,55] :
+        const accent = tone(style === 'sport' ? (motorsport ? [255,74,55] : [255,175,87]) :
             style === 'done' ? [75,229,159] : [51,Math.round(174+30*heat),255]);
         if (large) {
             mask('big', x+5, 1);
@@ -101,7 +123,7 @@ function draw(items, size, boxHeight) {
         if (plain) return;
         if (style === 'sport') {
             const colors = [[78,192,251],[62,99,211],[243,54,74]];
-            colors.forEach((color,i) => {
+            if (motorsport) colors.forEach((color,i) => {
                 const rgb = tone(color);
                 for (let y=0;y<4;y++) for (let dx=0;dx<4;dx++) {
                     const pos = ((6+y)*width+x+33+i*5+3-y+dx)*4;
@@ -116,7 +138,7 @@ function draw(items, size, boxHeight) {
                     const h = 1+Math.round(7*v);
                     for (let row=0;row<h;row++) for (let dx=0;dx<3;dx++) {
                         const at = ((37-row)*width+x+14+4*i+dx)*4;
-                        rgba.set(i < 10 ? tone(colors[0]) : i < 20 ? tone([87,135,255]) : accent,at);
+                        rgba.set(!motorsport ? accent : i < 10 ? tone(colors[0]) : i < 20 ? tone([87,135,255]) : accent,at);
                         rgba[at+3] = 255;
                     }
                 });
@@ -127,7 +149,7 @@ function draw(items, size, boxHeight) {
         const end = Math.max(0, Math.min(1, level === undefined ? 1 : level)) * track;
         const rest = tone([56,75,90]);
         const y0 = large ? 103 : 33;
-        const thick = large ? 4 : 3;
+        const thick = minimal ? 2 : large ? 4 : 3;
         for (let i = 0; i < track; i++) {
             const fraction = Math.max(0, Math.min(1, end-i));
             const tip = (i === 0 || i === track-1);

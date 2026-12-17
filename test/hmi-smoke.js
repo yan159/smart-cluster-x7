@@ -137,6 +137,13 @@ async function smoke() {
     await settle();
     assert.ok(values.replaceMap.includes('Вкл'));
     assert.ok(values.layout.includes('По углам'));
+    cells.size.emit('action');
+    cells.opacity.emit('action');
+    cells.position.emit('action');
+    await tick();
+    assert.ok(values.size.includes('Крупный'));
+    assert.ok(values.opacity.includes('80 %'));
+    assert.ok(values.position.includes('Вверху слева'));
     cells.summary.emit('action');
     await tick();
     assert.strictEqual(values.summary,'Нет поездки в D');
@@ -159,6 +166,9 @@ async function smoke() {
     await settle();
     assert.strictEqual(opened,null);
     assert.strictEqual(app.x7.p.replaceMap,true);
+    assert.strictEqual(app.x7.p.comfortLook.size,172);
+    assert.strictEqual(app.x7.p.comfortLook.positions.OIL,1);
+    assert.strictEqual(app.x7.p.sportLook.size,148);
     assert.strictEqual(count,7);
     assert.strictEqual(layers,1);
     app.rhmiApplication.emit('restoreHmi');

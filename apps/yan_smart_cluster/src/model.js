@@ -21,11 +21,19 @@ class Model {
     update(data, p) {
         if (p.enabled) this.trip.update(data,p.rest);
         this.updateRoad(data,p);
+        for (const key of this.observed) {
+            if (!p[key] || p.temperatures === 'off' || this.warm[key].limit !== p[key+'Limit']) {
+                this.observed.delete(key);
+                this.finished = null;
+                this.warm[key].history = [];
+            }
+        }
+        if (!this.observed.size) this.started = null;
         for (const key of Object.keys(limits)) {
             const t = data[key], at = data.time[key], limit = p[key+'Limit'];
             let w = this.warm[key];
             if (!Number.isFinite(t)) {
-                if (w) { w.start = null; w.history = []; w.eta = null; }
+                if (w) { w.valid = false; w.start = null; w.history = []; w.eta = null; }
                 continue;
             }
             if (!w || w.limit !== limit) {
@@ -37,15 +45,17 @@ class Model {
             if (t <= limit && !w.done && p[key] && p.temperatures !== 'off') {
                 if (this.started === null) this.started = at;
                 this.observed.add(key);
+                this.finished = null;
                 if (at-w.last >= 2500) w.history = [];
                 const h = w.history;
                 if (!h.length || at-h[h.length-1].at >= 1000) h.push({at,t});
                 while (h.length && at-h[0].at > 90000) h.shift();
                 const span = at-h[0].at, rise = t-h[0].t;
                 const minutes = Math.ceil((limit+1-t)*span/(60000*rise));
-                w.eta = span >= 30000 && rise >= 3 && t >= h[h.length-1].t &&
+                w.eta = span >= 30000 && rise >= 3 && t >= h[Math.max(0,h.length-2)].t &&
                     minutes > 0 && minutes <= 60 ? minutes : null;
             } else w.eta = null;
+            w.valid = true;
             w.last = at;
         }
         if (this.finished === null && this.observed.size && p.temperatures !== 'off' &&
@@ -56,6 +66,7 @@ class Model {
 
     notice(now,p) {
         return p.temperatures !== 'off' && this.finished !== null &&
+            Array.from(this.observed).every(k=>now-this.warm[k].last < 2500 && this.warm[k].valid) &&
             now >= this.finished && now-this.finished < 4500;
     }
 

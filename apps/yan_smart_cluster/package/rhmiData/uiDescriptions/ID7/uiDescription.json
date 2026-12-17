@@ -61,7 +61,7 @@
           "rows": [
             {
               "Text": {
-                "value": "Загрузка Smart Cluster 1.4.0",
+                "value": "Загрузка Smart Cluster 1.5.0",
                 "type": "Text"
               }
             }
@@ -839,6 +839,160 @@
         },
         "48": {
           "type": "button",
+          "name": "editLook",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Настроить профиль",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "49": {
+          "type": "button",
+          "name": "theme",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Стиль",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "50": {
+          "type": "button",
+          "name": "size",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Размер на карте",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "51": {
+          "type": "button",
+          "name": "opacity",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Плотность фона",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "52": {
+          "type": "button",
+          "name": "widget",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Карточка",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "53": {
+          "type": "button",
+          "name": "position",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Положение",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "54": {
+          "type": "button",
+          "name": "resetLook",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Сбросить оформление",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "55": {
+          "type": "button",
           "name": "keepTrips",
           "properties": {
             "Visible": {
@@ -859,7 +1013,7 @@
             }
           ]
         },
-        "49": {
+        "56": {
           "type": "button",
           "name": "erase",
           "properties": {
@@ -881,7 +1035,7 @@
             }
           ]
         },
-        "50": {
+        "57": {
           "type": "label",
           "name": "saved",
           "properties": {
@@ -903,7 +1057,7 @@
             }
           ]
         },
-        "51": {
+        "58": {
           "type": "button",
           "name": "reset",
           "properties": {

@@ -15,7 +15,7 @@ session = app/'src/session.js'
 code, n = re.subn(r"const version = '[0-9.]+';",f"const version = '{version}';",session.read_text())
 assert n == 1
 session.write_text(code)
-description = 'Сводка поездки и локальная история по выбору. Тест для iDrive 7.'
+description = 'Профили Comfort и Sport, стили, размер и размещение карточек. Тест для iDrive 7.'
 rows = [
     ('master','Включить Smart Cluster'), ('status','Загрузка Smart Cluster ' + version),
     ('park','Подождите запуска меню'),
@@ -31,6 +31,8 @@ rows = [
     ('base','Обычный вид'), ('city','Город'), ('cityCounter','Счетчик города'), ('speedSource','Источник скорости'), ('avg','Средняя скорость'), ('fuel','Расход в городе'),
     ('highway','Трасса'), ('highwayFuel','Расход на трассе'), ('range','Запас хода'), ('switching','Автопереход на трассу'),
     ('endurance','Время по запасу хода'), ('rest','Напомнить об отдыхе'), ('driving','В движении с перерыва'),
+    ('editLook','Настроить профиль'), ('theme','Стиль'), ('size','Размер на карте'),
+    ('opacity','Плотность фона'), ('widget','Карточка'), ('position','Положение'), ('resetLook','Сбросить оформление'),
     ('keepTrips','Сохранять 10 поездок'), ('erase','Очистить историю поездок'),
     ('saved','Настройки'), ('reset','Сбросить настройки')
 ]
@@ -54,7 +56,7 @@ for f in (app/'mgu-app.json',package/'package.json',package/'npm-shrinkwrap.json
     obj = read(f)
     obj.get('application',obj)['version'] = version
     if f.name == 'mgu-app.json':
-        obj['modules'] = ['src/'+k+'.js' for k in ['main','session','model','health','trip','history','profile','signals','render','strip','art']]
+        obj['modules'] = ['src/'+k+'.js' for k in ['main','session','model','health','trip','history','appearance','profile','signals','render','strip','art']]
     if f.name == 'package.json':
         obj['description'] = description
         obj['mguAppStartType'] = 'autostart'

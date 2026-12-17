@@ -172,7 +172,7 @@ function start(getRows, stop, shown, path, session) {
                 l = { ref, geometry: geometry(box), confirmed:false, fade:centered(mode) ? 2 : 0 };
                 active.set(ref,l);
                 json({ op:'layer', ref, target:'map', kind:'image', class:centered(mode) ? 'ambient' : 'overlay',
-                    x:box.x, y:box.y, w:box.w, h:box.h || strip.height, iw:box.w, ih:box.h || strip.height,
+                    x:box.x, y:box.y, w:box.w, h:box.h || strip.height, iw:box.iw || box.w, ih:box.ih || box.h || strip.height,
                     fps:2, z:0, contend:mode === 'replacement' ? 1 : 0, exclusive:0, yield:1,
                     guide_hold:centered(mode) ? 0 : 1 });
                 l.ack = setTimeout(() => fail('Нет подтверждения показа'),centered(mode) ? 4500 : 2000);
@@ -184,7 +184,7 @@ function start(getRows, stop, shown, path, session) {
             const frame = Buffer.alloc(14);
             frame.writeUInt32LE(l.ref, 0);
             frame.writeUInt32LE(++sequence, 4);
-            const pixels = strip.draw(box.items,box.w,box.h);
+            const pixels = strip.draw(box.items,box.iw || box.w,box.ih || box.h);
             if (fade) for (let i=3;i<pixels.length;i+=4) pixels[i] = Math.round(pixels[i]*(1-fade*0.24));
             send(socket, 'F', Buffer.concat([frame,pixels]));
             l.previous = key;
