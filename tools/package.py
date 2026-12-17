@@ -15,7 +15,7 @@ session = app/'src/session.js'
 code, n = re.subn(r"const version = '[0-9.]+';",f"const version = '{version}';",session.read_text())
 assert n == 1
 session.write_text(code)
-description = 'Город и трасса с независимым выбором БК 1 и БК 2, прогрев и Sport. iDrive 7.'
+description = 'Контрастные карточки температур, Sport, город и трасса. Автозапуск на iDrive 7.'
 rows = [
     ('master','Включить Smart Cluster'), ('status','Загрузка Smart Cluster ' + version),
     ('park','Подождите запуска меню'),

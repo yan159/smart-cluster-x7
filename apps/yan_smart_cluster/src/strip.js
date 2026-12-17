@@ -33,6 +33,7 @@ function draw(items, size, boxHeight) {
     const rgba = Buffer.alloc(width * height * 4);
     function mask(key, x, y, ink) {
         const [start, w, h] = index[key];
+        if (x < 0 || y < 0 || x+w > width || y+h > height) throw new RangeError('Widget outside frame');
         for (let row = 0; row < h; row++) {
             for (let col = 0; col < w; col++) {
                 const a = pixels[start + row * w + col];
@@ -46,10 +47,10 @@ function draw(items, size, boxHeight) {
                 } else {
                     const edge = Math.max(0, a - 190);
                     const shade = 40 * row / h;
-                    rgba[off] = 17 - shade / 4 + edge * 0.82;
-                    rgba[off+1] = 35 - shade / 2 + edge * 0.94;
-                    rgba[off+2] = 51 - shade / 2 + edge * 1.12;
-                    rgba[off+3] = Math.min(232, Math.round(a * 1.15));
+                    rgba[off] = 13 - shade / 5 + edge * 0.8;
+                    rgba[off+1] = 26 - shade / 2 + edge * 0.96;
+                    rgba[off+2] = 39 - shade / 2 + edge * 1.14;
+                    rgba[off+3] = Math.min(244, Math.round(a * 1.24));
                 }
             }
         }
@@ -59,6 +60,7 @@ function draw(items, size, boxHeight) {
     function drawCard(item, x) {
         const [key, label, level, style, night] = item;
         const tone = color => night ? color.map(v => Math.round(v * 0.62)) : color;
+        const plain = style === 'city' || style === 'highway';
         const white = tone([250,252,255]), silver = tone([214,230,244]);
         const accent = tone(style === 'sport' ? [255,74,55] :
             style === 'done' ? [75,229,159] : [51,204,255]);
@@ -67,26 +69,34 @@ function draw(items, size, boxHeight) {
             mask('big'+key, x+79, 6, accent);
         } else {
             mask('card', x+2, 1);
-            mask(key, x+12, 5, white);
+            mask(key, x+11, plain ? 6 : 4, plain ? tone([143,214,252]) : white);
         }
         const parts = /^(-?[0-9.]+)(.*)$/.exec(label);
         const digits = Array.from(parts[1], c => (large ? '54' : '29')+c);
         const unit = Array.from(parts[2], c => (large ? '26' : '18')+c);
         const len = digits.concat(unit).reduce((n,k) => n + index[k][1], 0) + 4;
-        const baseline = large ? 44 : 3;
+        const baseline = large ? 44 : plain ? 5 : 3;
         let cursor = x + (large ? Math.floor((200-len)/2) : 46 + Math.floor((94-len)/2));
         for (const k of digits) cursor += mask(k, cursor, baseline, white);
         cursor += 4;
         for (const k of unit) cursor += mask(k, cursor, baseline, silver);
+        // Only gauges have a scale. A trip average or range never implies a full bar.
+        if (plain) return;
         const track = large ? 150 : 114;
         const end = Math.max(0, Math.min(1, level === undefined ? 1 : level)) * track;
+        const rest = tone([56,75,90]);
+        const y0 = large ? 103 : 33;
+        const thick = large ? 4 : 3;
         for (let i = 0; i < track; i++) {
-            const color = i < end ? accent : [50,69,84];
-            for (const y of (large ? [103,104,105,106] : [34,35])) {
-                const off = (y * width + x + (large ? 25 : 17) + i) * 4;
-                rgba[off] = color[0];
-                rgba[off+1] = color[1];
-                rgba[off+2] = color[2];
+            const fraction = Math.max(0, Math.min(1, end-i));
+            const tip = (i === 0 || i === track-1);
+            for (let y = 0; y < thick; y++) {
+                const off = ((y0+y) * width + x + (large ? 25 : 17) + i) * 4;
+                const coverage = tip && (y === 0 || y === thick-1) ? 0.38 : 1;
+                for (let c = 0; c < 3; c++) {
+                    const ink = rest[c] + (accent[c] - rest[c]) * fraction;
+                    rgba[off+c] = Math.round(rgba[off+c] * (1-coverage) + ink * coverage);
+                }
                 rgba[off+3] = 255;
             }
         }

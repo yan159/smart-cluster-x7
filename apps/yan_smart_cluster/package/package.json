@@ -1,7 +1,7 @@
 {
   "name": "yan_smart_cluster",
-  "version": "0.9.2",
-  "description": "Город и трасса с независимым выбором БК 1 и БК 2, прогрев и Sport. iDrive 7.",
+  "version": "0.9.3",
+  "description": "Контрастные карточки температур, Sport, город и трасса. Автозапуск на iDrive 7.",
   "main": "javascript/runner.js",
   "oapAppSettings": {
     "maxDiskUsage": 5242880,
