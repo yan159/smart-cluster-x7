@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 
 const limits = { oil: 80, coolant: 85, atf: 60 };
-const defaults = { city: false, highway: false, switching: false, avg: true, fuel: true, range: true,
+const defaults = { replaceMap: false, city: false, highway: false, switching: false, avg: true, fuel: true, range: true,
     enabled: false, sport: true, boost: true, power: true, torque: true, night: true, oil: true, coolant: true, atf: true };
 const choices = { speedSource: ['bc','drive'], temperatures: ['always','warmup','off'], base: ['map','city','highway'], units: ['kW','PS'], layout: ['top','left','corners'] };
 

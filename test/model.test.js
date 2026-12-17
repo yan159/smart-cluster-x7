@@ -379,3 +379,94 @@ test('A constant ATF field is reported only as pending until a change', t => {
     h.wait(2500);
     assert.match(h.view.atf,/нет данных/);
 });
+
+test('BMW warm-up is opt-in, local and restricted to a fresh P at zero', t => {
+    const h = rig(t);
+    h.temps(60,59);
+    assert.equal(profile.normalize({enabled:true}).replaceMap,false);
+    assert.equal(profile.normalize({replaceMap:'true'}).replaceMap,false);
+    assert.equal(h.session.replace(),false);
+    h.s.press('replaceMap');
+    assert.equal(h.session.replace(),true);
+    assert.equal(h.s.p.layout,'corners');
+    assert.match(h.view.replaceMap,/Вкл/);
+    assert.equal(h.read('replacement').length,2);
+    h.shown('replacement');
+    h.wait(200);
+    assert.match(h.view.status,/вместо карты BMW/);
+    const old = h.session;
+    const drops = h.drops;
+    h.drive('D',0);
+    assert.equal(h.drops,drops+1);
+    assert.equal(old.replace(),false);
+    assert.equal(h.read('replacement').length,0);
+    h.s.press('replaceMap');
+    assert.equal(h.s.p.replaceMap,true);
+    h.drive('P',0);
+    assert.equal(h.session.replace(),true);
+    h.read('replacement');
+    h.drive('P',1);
+    assert.equal(h.s.stopLayer,null);
+    h.drive('P',0);
+    assert.equal(h.read('replacement').length,2);
+    h.wait(2500);
+    assert.equal(h.s.stopLayer,null);
+    assert.equal(h.session.replace(),false);
+});
+
+test('Always never holds BMW after heating. A live video gets corner widgets', t => {
+    const h = rig(t);
+    h.temps(55,60);
+    h.s.press('replaceMap');
+    assert.equal(h.read('replacement').length,2);
+    const session = h.session;
+    for (let i=0; i<6; i++) {
+        h.wait(1000);
+        h.drive('P',0);
+        h.temps(82,87);
+        if(i<5) assert.equal(session.replace(),true);
+    }
+    assert.equal(session.replace(),false);
+    h.wait(200);
+    assert.equal(h.session.replace(),false);
+    h.session.onMap();
+    assert.equal(h.read('replacement').length,0);
+    assert.deepEqual(h.read('map').map(c=>c[5]),['corners','corners']);
+    h.s.press('replaceMap');
+    assert.equal(h.s.p.replaceMap,false);
+});
+
+test('Hot start, disabled temperatures and master OFF never request a replacement', t => {
+    const h = rig(t);
+    h.temps(90,99);
+    h.s.press('replaceMap');
+    assert.equal(h.session.replace(),false);
+    h.s.press('temperatures');
+    h.s.press('temperatures');
+    assert.equal(h.s.stopLayer,null);
+    h.s.press('reset');
+    assert.equal(h.s.p.replaceMap,false);
+    h.s.press('master');
+    assert.equal(h.session.replace(),false);
+});
+
+test('Sport row distinguishes missing signal, warm-up priority, parking and unavailable metrics', t => {
+    const h = rig(t);
+    h.temps(60,61);
+    h.wait(200);
+    assert.match(h.view.sport,/Нет сигнала/);
+    sportInputs(h);
+    h.wait(200);
+    assert.match(h.view.sport,/прогрев/);
+    h.s.press('temperatures');
+    h.s.press('temperatures');
+    assert.match(h.view.sport,/только в D/);
+    h.drive('D',12);
+    h.wait(200);
+    assert.match(h.view.sport,/Активен$/);
+    h.wait(2600);
+    h.drive('D',0);
+    h.add('statusFESVehicleDynamicSwitchHMI',{actualValueModeDrivingExperience:1});
+    h.wait(200);
+    assert.match(h.view.sport,/Нет свежих/);
+});

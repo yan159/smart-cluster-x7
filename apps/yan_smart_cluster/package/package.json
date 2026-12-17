@@ -1,7 +1,7 @@
 {
   "name": "yan_smart_cluster",
-  "version": "0.8.2",
-  "description": "Сохраняет карту BMW. В P после Waze снова проверяет свободное место для температур.",
+  "version": "0.9.0",
+  "description": "В P можно заменить карту BMW на время прогрева. С Waze температуры переходят по углам.",
   "main": "javascript/runner.js",
   "oapAppSettings": {
     "maxDiskUsage": 5242880,

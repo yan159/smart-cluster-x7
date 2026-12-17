@@ -132,6 +132,11 @@ async function smoke() {
     assert.ok(values.oil.includes('45 °C'));
     assert.ok(values.coolant.includes('69 °C'));
     assert.ok(values.atf.includes('ждем изменения'));
+    assert.ok(values.replaceMap.includes('Выкл'));
+    cells.replaceMap.emit('action');
+    await settle();
+    assert.ok(values.replaceMap.includes('Вкл'));
+    assert.ok(values.layout.includes('По углам'));
     cells.summary.emit('action');
     await tick();
     assert.strictEqual(values.summary,'Нет поездки в D');
@@ -153,6 +158,7 @@ async function smoke() {
     boot();
     await settle();
     assert.strictEqual(opened,null);
+    assert.strictEqual(app.x7.p.replaceMap,true);
     assert.strictEqual(count,7);
     assert.strictEqual(layers,1);
     app.rhmiApplication.emit('restoreHmi');

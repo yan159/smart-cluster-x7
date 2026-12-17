@@ -9,11 +9,11 @@ app = root / 'apps/yan_smart_cluster'
 package = app / 'package'
 ui = package / 'rhmiData/uiDescriptions/ID7'
 version = sys.argv[1]
-description = 'Сохраняет карту BMW. В P после Waze снова проверяет свободное место для температур.'
+description = 'В P можно заменить карту BMW на время прогрева. С Waze температуры переходят по углам.'
 rows = [
     ('master','Включить Smart Cluster'), ('status','Загрузка Smart Cluster ' + version),
     ('park','Подождите запуска меню'),
-    ('summary','Сводка поездки в D'),
+    ('replaceMap','Заменять карту BMW при прогреве'), ('summary','Сводка поездки в D'),
     ('layout','Расположение'), ('temperatures','Температуры'),
     ('oil','Масло двигателя'), ('coolant','Антифриз'), ('atf','Масло АКПП'),
     ('oilLimit','Порог масла'), ('coolantLimit','Порог антифриза'), ('atfLimit','Порог АКПП'),

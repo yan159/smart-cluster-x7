@@ -6,8 +6,33 @@ const strip = require('./strip.js');
 const SOCKET = '/dev/shm/cluster-render/render.sock';
 const APP = 'yan_smart_cluster';
 
+// Accept only the documented ID7 map and our renderer. No generic stock takeover.
+function replacementSlot(slot, target, active, ambient) {
+    if (!slot || slot[1] !== '2' || Number(target[1]) !== 0x10004f0) return false;
+    const rows = slot[2].split(', ');
+    let stock = null, ours = null;
+    for (const row of rows) {
+        const m = /^(0x[0-9a-f]+) class 0 map ([013])$/.exec(row);
+        if (!m) return false;
+        const id = Number(m[1]);
+        if (id === 0x1000300 && stock === null) stock = m[2];
+        else if (id === 0x10004f0 && ours === null) ours = m[2];
+        else if (id !== 0 || m[2] !== '0') return false;
+    }
+    if (!active) return /^idle(;|$)/.test(target[2]) && stock === '1' && (!ours || ours === '0');
+    if (!ambient) return false;
+    if (/^shown( \((us|ours)\))?(;|$)/.test(target[2])) return ours === '1' && stock !== '1';
+    // The renderer can briefly report a waiting image behind the BMW map.
+    return /^(acquiring(;|$)|parked \(stock\)( parked behind stock)?(;|$))/.test(target[2]) &&
+        stock === '1' && ours !== '1';
+}
+
+function centered(mode) {
+    return mode === 'center' || mode === 'replacement';
+}
+
 // Idle is a renderer state. The separate slot table tells us if BMW is using the display.
-function scene(text, ownCenter, seenMap, parked) {
+function scene(text, ownCenter, seenMap, parked, replace, replacing) {
     const lines = String(text).split('\n');
     const targets = lines.filter(l => l.startsWith('target map:'));
     const target = targets.length === 1 &&
@@ -20,19 +45,23 @@ function scene(text, ownCenter, seenMap, parked) {
     // ID7 can report an idle renderer while the native BMW map occupies the slot.
     // Check this before accepting video or deciding to wait for a lost phone.
     const slots = lines.filter(l => l.startsWith('slot 0x100 '));
-    // If BMW queues its map behind our standalone image, release it too.
-    // A queued map behind live Waze already has its own renderer managing it.
-    if (slots.some(l => / 0x0*1000300 class \d+ map [12]\b/i.test(l) ||
-        (!feeds && / 0x0*1000300 class \d+ map 3\b/i.test(l)))) {
-        return blocked('Центр занят картой BMW');
-    }
+    const stockVisible = slots.some(l => / 0x0*1000300 class \d+ map [12]\b/i.test(l));
+    const stockQueued = slots.some(l => / 0x0*1000300 class \d+ map 3\b/i.test(l));
+    if (stockVisible && (feeds || !replace)) return blocked('Центр занят картой BMW');
     if (slots.length > 1 || slots.some(l => /^slot 0x100 status 0:/.test(l))) {
         return blocked('Область карты недоступна');
     }
     const shown = /^shown( \((us|ours)\))?(;|$)/.test(target[2]);
-    let ambient = false;
+    let ambient = false, pendingVideo = false;
     for (const l of layers) {
         if (video(l) || /: hidden\b/.test(l)) continue;
+        // Maps on Cluster can create its video before sending the first decoded frame.
+        // Keep the ambient image behind that single pending feed until it is shown.
+        if (replace && parked && !feeds && !pendingVideo &&
+            /^layer \d+ video of waze-on-cluster on map, content z -?\d+(, guide_hold 0)?(, yield 0)?: (stalled|waiting)( - .*)?$/.test(l)) {
+            pendingVideo = true;
+            continue;
+        }
         if (ownCenter && /^layer \d+ image of yan_smart_cluster on map, ambient z 0, guide_hold 0: (shown|waiting|stalled)\b/.test(l)) {
             ambient = true;
             continue;
@@ -45,6 +74,12 @@ function scene(text, ownCenter, seenMap, parked) {
     if (feeds || (seenMap && !parked)) return blocked('Ожидание Maps on Cluster');
     if (lines.some(l => /^slot 0x10[35] .* map [12]\b/.test(l))) return blocked('Подсказка BMW');
     const slot = slots.length === 1 && /^slot 0x100 status ([12]): (.+)$/.exec(slots[0]);
+    if (stockVisible || stockQueued || replacing) {
+        if (replace && parked && (!ownCenter || replacing) &&
+            !lines.some(l => /^slot .* 0x0*1000(210|211|301|31[0-4]) class \d+ map [12]\b/i.test(l)) &&
+            replacementSlot(slot,target,replacing,ambient)) return { mode:'replacement' };
+        return blocked('Центр занят картой BMW');
+    }
     if (!slot || !slot[2].split(', ').every(row => {
         const m = /^(0x[0-9a-f]+) class \d+ map ([0-3])$/.exec(row);
         return m && (m[2] === '0' || m[2] === '3' || (ownCenter && m[1] === target[1]));
@@ -101,8 +136,9 @@ function start(getRows, stop, shown, path, session) {
     }
     function refresh(text) {
         // A lost video is always cleared first. Reconsider the center on a fresh connection.
-        const parked = seenMap && mode !== 'map' && session && session.parked && session.parked();
-        const state = scene(text, mode === 'center', seenMap, parked);
+        const parked = mode !== 'map' && session && session.parked && session.parked();
+        const replace = parked && session.replace && session.replace();
+        const state = scene(text, centered(mode), seenMap, parked, replace, mode === 'replacement');
         if (state.seen && mode !== 'map') {
             seenMap = true;
             if (session) session.onMap();
@@ -111,7 +147,7 @@ function start(getRows, stop, shown, path, session) {
         mode = state.mode;
         const items = getRows(mode);
         if (closed || !items.length) return fail('Нет свежих данных');
-        const boxes = strip.layout(items, mode);
+        const boxes = strip.layout(items, centered(mode) ? 'center' : mode);
         const geometry = b => [mode, b.x, b.y, b.w, b.h].join(',');
         for (const [ref, l] of active) {
             if (!boxes.some(b => geometry(b) === l.geometry)) {
@@ -126,10 +162,11 @@ function start(getRows, stop, shown, path, session) {
                 const ref = nextRef++;
                 l = { ref, geometry: geometry(box), confirmed:false };
                 active.set(ref,l);
-                json({ op:'layer', ref, target:'map', kind:'image', class:mode === 'center' ? 'ambient' : 'overlay',
+                json({ op:'layer', ref, target:'map', kind:'image', class:centered(mode) ? 'ambient' : 'overlay',
                     x:box.x, y:box.y, w:box.w, h:box.h || strip.height, iw:box.w, ih:box.h || strip.height,
-                    fps:2, z:0, contend:0, exclusive:0, yield:1, guide_hold:mode === 'center' ? 0 : 1 });
-                l.ack = setTimeout(() => fail('Нет подтверждения показа'),mode === 'center' ? 4500 : 2000);
+                    fps:2, z:0, contend:mode === 'replacement' ? 1 : 0, exclusive:0, yield:1,
+                    guide_hold:centered(mode) ? 0 : 1 });
+                l.ack = setTimeout(() => fail('Нет подтверждения показа'),centered(mode) ? 4500 : 2000);
             }
             const key = JSON.stringify(box.items);
             if (key === l.previous) continue;
@@ -154,6 +191,9 @@ function start(getRows, stop, shown, path, session) {
             clearTimeout(timeout);
             refresh(ev.text);
         } else if (ev.ev === 'target' && ev.target === 'map') {
+            if (ev.state === 'parked' && mode === 'replacement' &&
+                (ev.holder === 'stock' || ev.holder === 'none') &&
+                Array.from(active.values()).every(l => !l.confirmed) && session.replace()) return;
             if (ev.holder === 'stock') return fail('Центр занят BMW');
             if (ev.holder && !['us','none','ours'].includes(ev.holder)) return fail('Карта занята');
             if (ev.state === 'idle' && !mode) return;

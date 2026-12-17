@@ -97,7 +97,11 @@ class Session {
             if (name === 'reset') {
                 this.p = profile.normalize({enabled:true});
                 this.model = new Model();
-            } else profile.next(this.p, name);
+            } else {
+                profile.next(this.p, name);
+                // Set the preferred handoff layout once. Later manual choices still apply.
+                if (name === 'replaceMap' && this.p.replaceMap) this.p.layout = 'corners';
+            }
             this.retryAt = 0;
             this.save();
         }
@@ -106,6 +110,11 @@ class Session {
 
     items(data, mode) {
         if (!this.stopWatch) return [];
+        if (mode === 'replacement' || (mode === 'center' && this.p.replaceMap)) {
+            if (!this.p.replaceMap || !data.ready) return [];
+            // "Always" applies to the video overlay, never extend a BMW map replacement.
+            return this.model.temperatures(data, this.p, false);
+        }
         if (mode !== 'center') return this.model.auto(data, this.p);
         if (!data.ready && (this.mapSeen || data.gear !== 'D' || !Number.isFinite(data.kmh))) return [];
         return this.model.temperatures(data, this.p, this.p.temperatures === 'always');
@@ -123,7 +132,7 @@ class Session {
         };
         try {
             this.stopLayer = this.service.start(mode => {
-                if (this.generation !== token || (videoHere && mode === 'center')) return [];
+                if (this.generation !== token || (videoHere && (mode === 'center' || mode === 'replacement'))) return [];
                 this.requested = mode;
                 const t = this.service.now();
                 return this.items(this.values.read(t), mode);
@@ -131,6 +140,8 @@ class Session {
                 if (this.generation === token) this.shown = mode || 'map';
             }, undefined, {
                 seen:this.mapSeen,
+                replace:() => this.generation === token && !videoHere && this.p.replaceMap &&
+                    this.items(this.values.read(this.service.now()), 'replacement').length > 0,
                 parked:() => this.generation === token && this.values.read(this.service.now()).ready,
                 onMap:() => {
                     if (this.generation !== token) return;
@@ -140,6 +151,18 @@ class Session {
                 }
             });
         } catch (_) { fail('Нет связи с картой'); }
+    }
+
+    sportLabel(data, metrics) {
+        const title = 'Sport    ' + on(this.p.sport);
+        if (!this.stopWatch || !this.p.sport) return title;
+        if (!data.hasMode) return title + '    Нет сигнала режима';
+        if (!data.sport) return title + '    Спортивный режим не выбран';
+        if (this.model.temperatures(data,this.p,false).length) return title + '    Активен, идет прогрев';
+        if (data.gear !== 'D') return title + '    Активен, показ только в D';
+        if (!this.p.torque && !this.p.boost && !this.p.power) return title + '    Показатели выключены';
+        if (!metrics.length) return title + '    Нет свежих показателей';
+        return title + '    Активен';
     }
 
     check(deferPaint) {
@@ -160,7 +183,8 @@ class Session {
             else if (!first) status = (now < this.retryAt && this.note) || 'Включено. Нет активных показателей';
             else if (this.shown) {
                 const scene = ({sport:'Sport',city:'Город',highway:'Трасса'})[first[3]] || 'Температуры';
-                status = this.shown === 'center' ? 'По центру    Температуры' : 'На карте    ' + scene;
+                status = this.shown === 'replacement' ? 'Прогрев вместо карты BMW в P' :
+                    this.shown === 'center' ? 'По центру    Температуры' : 'На карте    ' + scene;
             } else status = this.note || 'Ожидание карты';
         }
         if (this.saveFailed) status = 'Не удалось сохранить настройки';
@@ -168,12 +192,12 @@ class Session {
             master: this.stopWatch ? 'Выключить Smart Cluster' : 'Включить Smart Cluster',
             status,
             park: this.stopWatch ? 'Селектор ' + data.gear + '     Скорость ' + speed + ' км/ч' : 'Для запуска нажмите первую строку',
+            replaceMap: 'Заменять карту BMW при прогреве    ' + on(this.p.replaceMap),
             summary: this.summaryOpen ? this.model.trip.summary() : 'Сводка поездки в D' +
                 (data.ready ? '' : '    доступна в P'),
             speedSource: 'Средняя скорость    ' + (this.p.speedSource === 'drive' ? 'За поездку в D' : 'БК 1'),
             layout: 'Расположение    ' + ({top: 'Сверху',left: 'Слева',corners: 'По углам'})[this.p.layout],
             temperatures: 'Температуры    ' + ({always:'Всегда',warmup:'До прогрева',off:'Выкл'})[this.p.temperatures],
-            sport: 'Sport    ' + on(this.p.sport) + (data.sport ? '   Активен' : ''),
             units: 'Мощность    ' + (this.p.units === 'PS' ? 'л.с.' : 'кВт'),
             night: 'Затемнение ночью    ' + on(this.p.night),
             base: 'Обычный вид    ' + ({map:'Карта',city:'Город',highway:'Трасса'})[this.p.base],
@@ -201,6 +225,7 @@ class Session {
                 trip.partial ? 'неполные данные' : avg === null ? 'нет данных' : avg+' км/ч');
         }
         const metrics = this.model.sport(data,this.p);
+        view.sport = this.sportLabel(data,metrics);
         const titles = {boost:'Наддув', power:'Мощность', torque:'Момент'};
         for (const k of Object.keys(titles)) {
             const cell = metrics.find(row => row[0] === k.toUpperCase());

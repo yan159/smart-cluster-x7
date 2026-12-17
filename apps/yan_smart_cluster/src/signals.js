@@ -101,7 +101,7 @@ class Readings {
                 torque: at('statusActualValueTorque2'),
                 power: Math.min(at('statusActualValueTorque2'),at('statusEngineSpeed2')),
                 boost: Math.min(at('statusSwitchDriveDynamicSport2'),at('statusNewCurrentUnitsStatusExt')) },
-            sport, power, torque, boost, night, avg, fuel, range,
+            sport, hasMode: mode !== undefined && mode !== null, power, torque, boost, night, avg, fuel, range,
             ready: park && kmh === 0,
             gear,
             kmh,

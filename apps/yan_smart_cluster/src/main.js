@@ -5,7 +5,7 @@ const builders = require('oap-sdk/src/someip/someipBuilders');
 const Session = require('./session.js');
 const { clock } = require('./signals.js');
 
-const keys = ['master', 'status', 'park', 'summary', 'layout', 'temperatures', 'oil', 'coolant', 'atf',
+const keys = ['master', 'status', 'park', 'replaceMap', 'summary', 'layout', 'temperatures', 'oil', 'coolant', 'atf',
     'oilLimit', 'coolantLimit', 'atfLimit', 'sport', 'boost', 'power', 'torque', 'units', 'night',
     'base', 'city', 'speedSource', 'avg', 'fuel', 'highway', 'range', 'switching', 'saved', 'reset'];
 function yes(v) { return v === true || v === 1 || v === 'true' || v === '1'; }

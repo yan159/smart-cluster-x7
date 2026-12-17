@@ -274,7 +274,7 @@ test('Large cards center as a group with one to three live sensors', () => {
     }
 });
 
-for (const mode of ['bmw','parkedReturn','handoff','ok', 'corners', 'id8', 'wrong size', 'bad length']) {
+for (const mode of ['replace','bmw','parkedReturn','handoff','ok', 'corners', 'id8', 'wrong size', 'bad length']) {
     test('Unix socket, fragmented renderer events: ' + mode, { timeout: 4000 }, async t => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(),'x7-'));
         const file = path.join(dir,'r.sock');
@@ -284,10 +284,11 @@ for (const mode of ['bmw','parkedReturn','handoff','ok', 'corners', 'id8', 'wron
         let result, confirmed = false, latched = 0;
         const modes = [];
         const ended = new Promise(r => { result = r; });
-        const rows = mode === 'corners' ? ['OIL','H2O','ATF'].map(k => [k,'55°C',0.6,'warm',false,'corners']) :
+        const rows = mode === 'replace' ? ['OIL','H2O'].map(k => [k,'55°C',0.6,'warm',false,'corners']) :
+            mode === 'corners' ? ['OIL','H2O','ATF'].map(k => [k,'55°C',0.6,'warm',false,'corners']) :
             [['OIL','55°C']];
         const close = render.start(() => rows, result, view => { confirmed = true; modes.push(view); }, file,
-            {seen:mode === 'bmw' || mode === 'parkedReturn',parked:() => true,onMap:() => latched++});
+            {seen:mode === 'bmw' || mode === 'parkedReturn',parked:() => true,replace:() => mode === 'replace',onMap:() => latched++});
         const [socket] = await once(server,'connection');
         t.after(() => {
             close();
@@ -318,16 +319,37 @@ for (const mode of ['bmw','parkedReturn','handoff','ok', 'corners', 'id8', 'wron
                     }
                 }
                 if (msg.op === 'status') {
-                    const text = mode === 'bmw' ? bmw :
+                    const active = center.replace('map 1','map 1, 0x1000300 class 0 map 3');
+                    const text = mode === 'replace' ? [bmw,active+video,map+video+turn][modes.length] :
+                        mode === 'bmw' ? bmw :
                         mode === 'parkedReturn' ? [idle,center+video,bmw][modes.length] :
                         mode === 'handoff' ? [idle,center+video,idle][modes.length] :
                         map + video + (confirmed ? turn : '');
                     socket.write(packet({ev:'status',text}));
                 }
+                if (mode === 'replace' && msg.op === 'frame' && !confirmed) {
+                    socket.write(packet({ev:'target',target:'map',state:'parked',holder:'stock'}));
+                    socket.write(packet({ev:'target',target:'map',state:'shown',holder:'us'}));
+                }
                 if (msg.op === 'frame') socket.write(Buffer.concat(['stalled','shown'].map(state => packet({ev:'layer',ref:msg.data.readUInt32LE(0),state}))));
             }
         });
         const reason = await ended;
+        if (mode === 'replace') {
+            assert.match(reason,/занята/);
+            assert.deepEqual(modes,['replacement','map']);
+            assert.equal(latched,1);
+            const layers = seen.filter(m => m.op === 'layer');
+            assert.deepEqual(layers.map(l => [l.class,l.contend,l.x,l.y,l.w,l.h]),[
+                ['ambient',1,344,180,400,120],['overlay',0,322,24,148,42],['overlay',0,618,24,148,42]
+            ]);
+            assert.equal(layers[0].guide_hold,0);
+            assert.ok(layers.every(l => l.target === 'map' && !l.exclusive && l.yield));
+            const drop = seen.find(m => m.op === 'drop');
+            assert.equal(drop.ref,layers[0].ref);
+            assert.ok(seen.indexOf(drop)<seen.indexOf(layers[1]));
+            return;
+        }
         if (mode === 'bmw') {
             assert.equal(reason,'Центр занят картой BMW');
             assert.deepEqual(seen.map(m => m.op),['hello','status']);
@@ -402,4 +424,31 @@ test('Cold boot recovers delayed providers and notifications, OFF cancels retrie
     assert.equal(pending,n);
     assert.equal(connections,2);
     assert.deepEqual(events,[['statusGearboxDrive',{statusActualStageDrive:'P'}]]);
+});
+
+test('Replacement requires an explicit warm-up request, P and only the ID7 BMW map', () => {
+    const check = text => render.scene(text,false,false,true,true,false);
+    assert.equal(check(bmw).mode,'replacement');
+    assert.equal(check(bmw.replace('0x1000300','0x01000300')).mode,'replacement');
+    assert.equal(render.scene(bmw,false,false,false,true,false).mode,undefined);
+    assert.equal(render.scene(bmw,false,false,true,false,false).mode,undefined);
+    for (const text of [bmw.replace('class 0','class 1'),bmw.replace('map 1','map 2'),
+        bmw.replace('map 1','map 3'),bmw.replace('0x1000300','0x1000301'),
+        bmw.replace('idle','parked (foreign)'),bmw.replace('0x10004f0','0x1000410'),
+        bmw.replace('map 1','map 1, 0xabcd class 0 map 3'),bmw+turn,bmw+video,
+        bmw+'slot 0x111 status 2: 0x1000360 class 0 map 1',
+        bmw+'slot 0x103 status 2: 0x1000310 class 0 map 1',
+        bmw+'slot 0x105 status 2: 0x1000314 class 0 map 1',
+        bmw+'slot 0x323 status 2: 0x1000210 class 0 map 1']) {
+        assert.equal(check(text).mode,undefined,text);
+    }
+    const replacing = center.replace('map 1','map 1, 0x1000300 class 0 map 3');
+    const active = text => render.scene(text,true,false,true,true,true);
+    const pending = video.replace(': shown',': stalled');
+    assert.equal(active(replacing).mode,'replacement');
+    assert.equal(active(replacing+pending).mode,'replacement');
+    assert.equal(active(replacing+pending+pending).mode,undefined);
+    assert.equal(active(replacing+video).mode,'map');
+    assert.equal(active(replacing+turn).mode,undefined);
+    assert.equal(render.scene(replacing,true,false,false,false,true).mode,undefined);
 });
