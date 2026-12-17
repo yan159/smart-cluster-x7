@@ -91,6 +91,28 @@
         },
         "14": {
           "type": "button",
+          "name": "summary",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Сводка поездки в D",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "15": {
+          "type": "button",
           "name": "layout",
           "properties": {
             "Visible": {
@@ -111,7 +133,7 @@
             }
           ]
         },
-        "15": {
+        "16": {
           "type": "button",
           "name": "temperatures",
           "properties": {
@@ -133,7 +155,7 @@
             }
           ]
         },
-        "16": {
+        "17": {
           "type": "button",
           "name": "oil",
           "properties": {
@@ -155,7 +177,7 @@
             }
           ]
         },
-        "17": {
+        "18": {
           "type": "button",
           "name": "coolant",
           "properties": {
@@ -177,7 +199,7 @@
             }
           ]
         },
-        "18": {
+        "19": {
           "type": "button",
           "name": "atf",
           "properties": {
@@ -199,7 +221,7 @@
             }
           ]
         },
-        "19": {
+        "20": {
           "type": "button",
           "name": "oilLimit",
           "properties": {
@@ -221,7 +243,7 @@
             }
           ]
         },
-        "20": {
+        "21": {
           "type": "button",
           "name": "coolantLimit",
           "properties": {
@@ -243,7 +265,7 @@
             }
           ]
         },
-        "21": {
+        "22": {
           "type": "button",
           "name": "atfLimit",
           "properties": {
@@ -265,7 +287,7 @@
             }
           ]
         },
-        "22": {
+        "23": {
           "type": "button",
           "name": "sport",
           "properties": {
@@ -287,7 +309,7 @@
             }
           ]
         },
-        "23": {
+        "24": {
           "type": "button",
           "name": "boost",
           "properties": {
@@ -309,7 +331,7 @@
             }
           ]
         },
-        "24": {
+        "25": {
           "type": "button",
           "name": "power",
           "properties": {
@@ -331,7 +353,7 @@
             }
           ]
         },
-        "25": {
+        "26": {
           "type": "button",
           "name": "torque",
           "properties": {
@@ -353,7 +375,7 @@
             }
           ]
         },
-        "26": {
+        "27": {
           "type": "button",
           "name": "units",
           "properties": {
@@ -375,7 +397,7 @@
             }
           ]
         },
-        "27": {
+        "28": {
           "type": "button",
           "name": "night",
           "properties": {
@@ -397,7 +419,7 @@
             }
           ]
         },
-        "28": {
+        "29": {
           "type": "button",
           "name": "base",
           "properties": {
@@ -419,7 +441,7 @@
             }
           ]
         },
-        "29": {
+        "30": {
           "type": "button",
           "name": "city",
           "properties": {
@@ -441,7 +463,29 @@
             }
           ]
         },
-        "30": {
+        "31": {
+          "type": "button",
+          "name": "speedSource",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Источник скорости",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "32": {
           "type": "button",
           "name": "avg",
           "properties": {
@@ -457,13 +501,13 @@
           "rows": [
             {
               "Text": {
-                "value": "Средняя БК 1",
+                "value": "Средняя скорость",
                 "type": "Text"
               }
             }
           ]
         },
-        "31": {
+        "33": {
           "type": "button",
           "name": "fuel",
           "properties": {
@@ -485,7 +529,7 @@
             }
           ]
         },
-        "32": {
+        "34": {
           "type": "button",
           "name": "highway",
           "properties": {
@@ -507,7 +551,7 @@
             }
           ]
         },
-        "33": {
+        "35": {
           "type": "button",
           "name": "range",
           "properties": {
@@ -529,7 +573,7 @@
             }
           ]
         },
-        "34": {
+        "36": {
           "type": "button",
           "name": "switching",
           "properties": {
@@ -551,7 +595,7 @@
             }
           ]
         },
-        "35": {
+        "37": {
           "type": "label",
           "name": "saved",
           "properties": {
@@ -573,7 +617,7 @@
             }
           ]
         },
-        "36": {
+        "38": {
           "type": "button",
           "name": "reset",
           "properties": {

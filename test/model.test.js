@@ -307,3 +307,69 @@ test('Start view follows fresh temperatures only and the first map survives reco
     assert.deepEqual(h.read('map'),[]);
     assert.equal(h.watches,0);
 });
+
+test('City speed uses a separate drive clock including stops. Parking summary is local and optional', t => {
+    const h = rig(t);
+    h.s.press('speedSource');
+    h.s.press('base');
+    h.s.press('city');
+    h.s.press('temperatures');
+    h.s.press('temperatures');
+    h.drive('D',36);
+    for (let i=1;i<=20;i++) {
+        h.wait(1000);
+        h.drive('D',i < 10 ? 36 : 0);
+        h.wait(0);
+        if (i===9) assert.equal(h.s.model.trip.average(),null);
+    }
+    assert.deepEqual(h.read('map').map(x=>x[1]),['17km/h']);
+    assert.deepEqual(h.read('center'),[]);
+    h.s.press('summary');
+    assert.equal(h.s.summaryOpen,false);
+    h.drive('P',0);
+    h.s.press('summary');
+    assert.match(h.view.summary,/0.09[5]? км|0.10 км/);
+    assert.match(h.view.summary,/0:20    17 км\/ч/);
+    assert.equal(h.s.stopLayer,null);
+    h.wait(150);
+    h.drive('D',12);
+    assert.equal(h.s.model.trip.km,0);
+    assert.equal(h.s.summaryOpen,false);
+    h.s.press('master');
+    assert.equal(h.s.model.trip.elapsed,0);
+});
+
+test('Partial trip never substitutes BC speed or fills a telemetry gap', () => {
+    const m = new Model(), p = profile.normalize({enabled:true,city:true,base:'city',speedSource:'drive'});
+    const step = (at,speed,gear='D') => {
+        const data = {gear,kmh:speed,ready:gear==='P',avg:77,time:{kmh:at,trip:at}};
+        m.update(data,p);
+        return m.normal(data,p);
+    };
+    for (let t=0;t<=11000;t+=1000) step(t,72);
+    assert.equal(step(11000,72)[0][1],'72km/h');
+    assert.deepEqual(step(13500,72),[]);
+    assert.equal(m.trip.elapsed,11000);
+    assert.deepEqual(step(14500,72),[]);
+    assert.equal(m.trip.elapsed,12000);
+    step(15500,0,'P');
+    assert.match(m.trip.summary(),/Часть/);
+    step(16000,45);
+    assert.equal(m.trip.partial,false);
+    assert.equal(m.trip.elapsed,0);
+});
+
+test('A constant ATF field is reported only as pending until a change', t => {
+    const h = rig(t);
+    const sample = raw => {
+        h.add('basicDataSet',{valueTemperatureTransmissionOil:raw});
+        h.wait(200);
+        return h.view.atf;
+    };
+    assert.match(sample(255),/нет данных/);
+    assert.match(sample(70),/ждем изменения/);
+    assert.match(sample(70),/ждем изменения/);
+    assert.match(sample(71),/23 °C/);
+    h.wait(2500);
+    assert.match(h.view.atf,/нет данных/);
+});

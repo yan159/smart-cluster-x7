@@ -1,11 +1,13 @@
 'use strict';
 
+const Trip = require('./trip.js');
 const { limits } = require('./profile.js');
 const symbols = { oil: 'OIL', coolant: 'H2O', atf: 'ATF' };
 
 class Model {
     constructor() {
         this.warm = {};
+        this.trip = new Trip();
         this.since = -1;
         this.road = false;
         this.speedSince = null;
@@ -14,6 +16,7 @@ class Model {
 
     // Time above threshold advances only with new samples, never on a UI tick.
     update(data, p) {
+        if (p.enabled) this.trip.update(data);
         this.updateRoad(data,p);
         for (const key of Object.keys(limits)) {
             const t = data[key], at = data.time[key], limit = p[key+'Limit'];
@@ -58,9 +61,14 @@ class Model {
         const mode = this.road ? 'highway' : p.base;
         const items = [];
         const push = (key, text) => items.push([key,text,1,mode,p.night && data.night,'top']);
-        if (mode === 'city' && p.city && data.time.trip >= this.since) {
-            if (p.avg && Number.isFinite(data.avg)) push('SPEED', Math.round(data.avg)+'km/h');
-            if (p.fuel && Number.isFinite(data.fuel)) push('FUEL', data.fuel.toFixed(1)+'L/100');
+        if (mode === 'city' && p.city) {
+            const local = p.speedSource === 'drive';
+            const speed = local ? this.trip.average() : data.avg;
+            const fresh = (local ? data.time.kmh : data.time.trip) >= this.since;
+            if (p.avg && fresh && Number.isFinite(speed) && (!local || (data.gear === 'D' && !this.trip.partial))) {
+                push('SPEED', Math.round(speed)+'km/h');
+            }
+            if (p.fuel && data.time.trip >= this.since && Number.isFinite(data.fuel)) push('FUEL', data.fuel.toFixed(1)+'L/100');
         }
         if (mode === 'highway' && p.highway && data.time.range >= this.since &&
             p.range && Number.isFinite(data.range)) push('RANGE', data.range+'km');

@@ -117,7 +117,10 @@ async function smoke() {
     assert.ok(values.park.includes('Селектор P'));
     assert.ok(values.oil.includes('45 °C'));
     assert.ok(values.coolant.includes('69 °C'));
-    assert.ok(values.atf.includes('нет данных'));
+    assert.ok(values.atf.includes('ждем изменения'));
+    cells.summary.emit('action');
+    await tick();
+    assert.strictEqual(values.summary,'Нет поездки в D');
     cells.ST_X7.emit('visible',{ visible:0 });
     await tick();
     assert.strictEqual(count,7);

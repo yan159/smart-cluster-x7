@@ -1,6 +1,6 @@
 {
   "name": "yan_smart_cluster",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Крупные температуры до карты, затем виджеты Maps on Cluster. iDrive 7.",
   "main": "javascript/runner.js",
   "oapAppSettings": {

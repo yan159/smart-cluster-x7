@@ -26,6 +26,7 @@ class Session {
         this.generation = 0;
         this.watchId = 0;
         this.mapSeen = false;
+        this.summaryOpen = false;
     }
 
     resume() {
@@ -68,6 +69,8 @@ class Session {
         clearInterval(this.interval);
         if (this.stopWatch) this.stopWatch();
         this.stopWatch = null;
+        this.model = new Model();
+        this.summaryOpen = false;
         this.values = new signals.Readings();
         this.check();
     }
@@ -86,6 +89,8 @@ class Session {
         const data = this.values.read(this.service.now());
         if (!this.stopWatch || !data.ready || name === 'enabled') {
             return;
+        } else if (name === 'summary') {
+            this.summaryOpen = !this.summaryOpen;
         } else if (name === 'reset' || Object.prototype.hasOwnProperty.call(this.p, name)) {
             this.stop('');
             if (name === 'reset') {
@@ -135,6 +140,7 @@ class Session {
     check(deferPaint) {
         const now = this.service.now(), data = this.values.read(now);
         this.model.update(data, this.p);
+        if (!data.ready) this.summaryOpen = false;
         const items = this.items(data, this.shown);
         if (this.stopLayer && !items.length) this.stop('');
         if (!this.stopLayer && items.length && now >= this.retryAt) this.start();
@@ -157,6 +163,9 @@ class Session {
             master: this.stopWatch ? 'Выключить Smart Cluster' : 'Включить Smart Cluster',
             status,
             park: this.stopWatch ? 'Селектор ' + data.gear + '     Скорость ' + speed + ' км/ч' : 'Настройки доступны на стоянке',
+            summary: this.summaryOpen ? this.model.trip.summary() : 'Сводка поездки в D' +
+                (data.ready ? '' : '    доступна в P'),
+            speedSource: 'Средняя скорость    ' + (this.p.speedSource === 'drive' ? 'За поездку в D' : 'БК 1'),
             layout: 'Расположение    ' + ({top: 'Сверху',left: 'Слева',corners: 'По углам'})[this.p.layout],
             temperatures: 'Температуры    ' + ({always:'Всегда',warmup:'До прогрева',off:'Выкл'})[this.p.temperatures],
             sport: 'Sport    ' + on(this.p.sport) + (data.sport ? '   Активен' : ''),
@@ -170,7 +179,8 @@ class Session {
             reset: 'Вернуть исходные настройки'
         };
         for (const k of Object.keys(labels)) {
-            const value = Number.isInteger(data[k]) ? data[k] + ' °C' : 'нет данных';
+            const value = Number.isInteger(data[k]) ? data[k] + ' °C' :
+                k === 'atf' && data.atfPending ? 'ждем изменения' : 'нет данных';
             view[k] = labels[k] + '    ' + (!this.p[k] ? 'Выкл' : this.stopWatch ? value : 'Вкл');
             view[k+'Limit'] = labels[k] + '    порог ' + this.p[k+'Limit'] + ' °C';
         }
@@ -178,6 +188,12 @@ class Session {
         for (const k of Object.keys(trip)) {
             const value = Number.isFinite(data[k]) ? data[k]+trip[k][1] : 'нет данных';
             view[k] = trip[k][0]+'    '+(!this.p[k] ? 'Выкл' : this.stopWatch ? value : 'Вкл');
+        }
+        if (this.p.speedSource === 'drive') {
+            const trip = this.model.trip;
+            const avg = trip.average();
+            view.avg = 'Средняя в D    ' + (!this.p.avg ? 'Выкл' : !this.stopWatch ? 'Вкл' :
+                trip.partial ? 'неполные данные' : avg === null ? 'нет данных' : avg+' км/ч');
         }
         const metrics = this.model.sport(data,this.p);
         const titles = {boost:'Наддув', power:'Мощность', torque:'Момент'};

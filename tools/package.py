@@ -13,12 +13,13 @@ description = 'Крупные температуры до карты, затем
 rows = [
     ('master','Включить Smart Cluster'), ('status','Виджеты выключены'),
     ('park','Настройки доступны на стоянке'),
+    ('summary','Сводка поездки в D'),
     ('layout','Расположение'), ('temperatures','Температуры'),
     ('oil','Масло двигателя'), ('coolant','Антифриз'), ('atf','Масло АКПП'),
     ('oilLimit','Порог масла'), ('coolantLimit','Порог антифриза'), ('atfLimit','Порог АКПП'),
     ('sport','Sport'), ('boost','Наддув'), ('power','Мощность'), ('torque','Момент'),
     ('units','Единицы мощности'), ('night','Затемнение ночью'),
-    ('base','Обычный вид'), ('city','Город'), ('avg','Средняя БК 1'), ('fuel','Расход БК 1'),
+    ('base','Обычный вид'), ('city','Город'), ('speedSource','Источник скорости'), ('avg','Средняя скорость'), ('fuel','Расход БК 1'),
     ('highway','Трасса'), ('range','Запас хода'), ('switching','Автопереход на трассу'),
     ('saved','Настройки'), ('reset','Сбросить настройки')
 ]
@@ -36,7 +37,7 @@ for f in (app/'mgu-app.json',package/'package.json',package/'npm-shrinkwrap.json
     obj = read(f)
     obj.get('application',obj)['version'] = version
     if f.name == 'mgu-app.json':
-        obj['modules'] = ['src/'+k+'.js' for k in ['main','session','model','profile','signals','render','strip','art']]
+        obj['modules'] = ['src/'+k+'.js' for k in ['main','session','model','trip','profile','signals','render','strip','art']]
     if f.name == 'package.json':
         obj['description'] = description
         obj['mguAppStartType'] = 'autostart'

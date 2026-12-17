@@ -95,6 +95,7 @@ class Readings {
         const boxAt = this.samples.basicDataSet;
         return {
             time: { oil: engineAt && engineAt.time, coolant: engineAt && engineAt.time, atf: boxAt && boxAt.time,
+                gear: Math.max(at('DataPowerTrain2'),at('statusGearboxDrive')),
                 kmh: at('statusCarSpeed2'), range: at('statusRangeTankStatus'),
                 trip: at('statusBordcomputerAverage'), mode: at('statusFESVehicleDynamicSwitchHMI'),
                 torque: at('statusActualValueTorque2'),
@@ -106,6 +107,7 @@ class Readings {
             kmh,
             oil: temperature(temp.temperatureEngineOilDrive),
             coolant: temperature(temp.temperatureEngineDrive),
+            atfPending: !this.atfChanged && temperature(box.valueTemperatureTransmissionOil) !== null,
             atf: this.atfChanged ? temperature(box.valueTemperatureTransmissionOil) : null
         };
     }
