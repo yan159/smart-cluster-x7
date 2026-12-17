@@ -4,6 +4,8 @@ const signals = require('./signals.js');
 const render = require('./render.js');
 const profile = require('./profile.js');
 const Model = require('./model.js');
+const health = require('./health.js');
+const version = '0.9.1';
 
 const labels = { oil: 'Масло двигателя', coolant: 'Антифриз', atf: 'Масло АКПП' };
 const on = flag => flag ? 'Вкл' : 'Выкл';
@@ -27,6 +29,7 @@ class Session {
         this.watchId = 0;
         this.mapSeen = false;
         this.summaryOpen = false;
+        this.healthPage = 0;
     }
 
     resume() {
@@ -72,6 +75,7 @@ class Session {
         this.stopWatch = null;
         this.model = new Model();
         this.summaryOpen = false;
+        this.healthPage = 0;
         this.values = new signals.Readings();
         this.check();
     }
@@ -90,6 +94,8 @@ class Session {
         const data = this.values.read(this.service.now());
         if (!this.stopWatch || !data.ready || name === 'enabled') {
             return;
+        } else if (name === 'health') {
+            this.healthPage = health.next(this.healthPage);
         } else if (name === 'summary') {
             this.summaryOpen = !this.summaryOpen;
         } else if (name === 'reset' || Object.prototype.hasOwnProperty.call(this.p, name)) {
@@ -168,7 +174,10 @@ class Session {
     check(deferPaint) {
         const now = this.service.now(), data = this.values.read(now);
         this.model.update(data, this.p);
-        if (!data.ready) this.summaryOpen = false;
+        if (!data.ready) {
+            this.summaryOpen = false;
+            this.healthPage = 0;
+        }
         const items = this.items(data, this.requested || this.shown);
         if (this.stopLayer && !items.length) this.stop('');
         if (!this.stopLayer && items.length && now >= this.retryAt) this.start();
@@ -193,6 +202,7 @@ class Session {
             status,
             park: this.stopWatch ? 'Селектор ' + data.gear + '     Скорость ' + speed + ' км/ч' : 'Для запуска нажмите первую строку',
             replaceMap: 'Заменять карту BMW при прогреве    ' + on(this.p.replaceMap),
+            health: health.describe(this.healthPage,data,now,version),
             summary: this.summaryOpen ? this.model.trip.summary() : 'Сводка поездки в D' +
                 (data.ready ? '' : '    доступна в P'),
             speedSource: 'Средняя скорость    ' + (this.p.speedSource === 'drive' ? 'За поездку в D' : 'БК 1'),

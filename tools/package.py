@@ -3,17 +3,24 @@ from pathlib import Path
 import json
 import xml.etree.ElementTree as ET
 import sys
+import re
 
 root = Path(__file__).resolve().parents[1]
 app = root / 'apps/yan_smart_cluster'
 package = app / 'package'
 ui = package / 'rhmiData/uiDescriptions/ID7'
 version = sys.argv[1]
-description = 'В P можно заменить карту BMW на время прогрева. С Waze температуры переходят по углам.'
+assert re.fullmatch(r'[0-9]+[.][0-9]+[.][0-9]+',version)
+session = app/'src/session.js'
+code, n = re.subn(r"const version = '[0-9.]+';",f"const version = '{version}';",session.read_text())
+assert n == 1
+session.write_text(code)
+description = 'Проверка данных на стоянке, прогрев и переход на Maps on Cluster.'
 rows = [
     ('master','Включить Smart Cluster'), ('status','Загрузка Smart Cluster ' + version),
     ('park','Подождите запуска меню'),
     ('replaceMap','Заменять карту BMW при прогреве'), ('summary','Сводка поездки в D'),
+    ('health','Проверка данных в P'),
     ('layout','Расположение'), ('temperatures','Температуры'),
     ('oil','Масло двигателя'), ('coolant','Антифриз'), ('atf','Масло АКПП'),
     ('oilLimit','Порог масла'), ('coolantLimit','Порог антифриза'), ('atfLimit','Порог АКПП'),
@@ -37,7 +44,7 @@ for f in (app/'mgu-app.json',package/'package.json',package/'npm-shrinkwrap.json
     obj = read(f)
     obj.get('application',obj)['version'] = version
     if f.name == 'mgu-app.json':
-        obj['modules'] = ['src/'+k+'.js' for k in ['main','session','model','trip','profile','signals','render','strip','art']]
+        obj['modules'] = ['src/'+k+'.js' for k in ['main','session','model','health','trip','profile','signals','render','strip','art']]
     if f.name == 'package.json':
         obj['description'] = description
         obj['mguAppStartType'] = 'autostart'

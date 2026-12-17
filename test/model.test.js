@@ -470,3 +470,46 @@ test('Sport row distinguishes missing signal, warm-up priority, parking and unav
     h.wait(200);
     assert.match(h.view.sport,/Нет свежих/);
 });
+
+test('Parked signal check uses cached readings, never opens extra connections or stores a page', t => {
+    const h = rig(t);
+    h.temps(60,59);
+    h.add('basicDataSet',{valueTemperatureTransmissionOil:90});
+    h.add('statusFESVehicleDynamicSwitchHMI',{actualValueModeDrivingExperience:63});
+    const before = JSON.stringify(h.s.p);
+    const advance = () => { h.s.press('health'); return h.view.health; };
+    assert.match(advance(),/Масло +60 °C/);
+    assert.match(advance(),/Антифриз +59 °C/);
+    assert.match(advance(),/ждем изменения/);
+    assert.match(advance(),/нет данных/);
+    assert.match(h.view.sport,/Нет сигнала/);
+    sportInputs(h);
+    assert.match(advance(),/1.24 бар/);
+    assert.match(advance(),/157 кВт/);
+    assert.match(advance(),/500 Нм/);
+    h.add('statusDayNightChangeOver',{dayNightChangeOver:'NACHT'});
+    assert.match(advance(),/ночь/);
+    assert.match(advance(),/нет сигнала/);
+    h.add('statusRangeTankStatus',{range:405});
+    assert.match(advance(),/405 км/);
+    h.wait(1500);
+    h.drive('P',0);
+    h.wait(1000);
+    assert.match(h.view.health,/устарел/);
+    assert.match(advance(),/Проверка данных/);
+    assert.equal(JSON.stringify(h.s.p),before);
+    assert.equal(h.watches,1);
+    advance();
+    h.drive('D',0);
+    h.wait(200);
+    assert.match(h.view.health,/Проверка данных/);
+    assert.equal(h.s.healthPage,0);
+});
+
+test('An older notification cannot revert a newer gear or re-enable the parked layer', () => {
+    const r = new Readings();
+    r.receive('statusCarSpeed2',{speedVehicleCentreOfGravity:0},12);
+    r.receive('statusGearboxDrive',{statusActualStageDrive:'D'},12);
+    r.receive('statusGearboxDrive',{statusActualStageDrive:'P'},10);
+    assert.equal(r.read(12).ready,false);
+});

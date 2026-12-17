@@ -29,6 +29,8 @@ class Readings {
 
     receive(field, data, time) {
         const v = data || {};
+        const old = this.samples[field];
+        if (!Number.isFinite(time) || (old && time < old.time)) return;
         this.samples[field] = { v, time };
         if (field === 'basicDataSet') {
             const t = temperature(v.valueTemperatureTransmissionOil);
@@ -73,7 +75,11 @@ class Readings {
         const mode = (get('statusFESVehicleDynamicSwitchHMI') || {}).actualValueModeDrivingExperience;
         const sport = [1,2,3,'SPORT_DYNAMIC','SPORT_EXPERT','SPORT_INDIVIDUAL','SPORT','SPORT_PLUS'].includes(mode);
         const ambient = get('statusDayNightChangeOver');
-        const night = [2,'NACHT'].includes(ambient && (ambient.dayNightChangeOver || ambient));
+        const light = ambient && (ambient.dayNightChangeOver || ambient);
+        const night = [2,'NACHT'].includes(light);
+        const hasLight = night || [1,'TAG'].includes(light);
+        const hasMode = sport || [4,5,6,7,8,9,10,'COMFORT','COMFORT_PLUS','COMFORT_INDIVIDUAL',
+            'ECO_PRO_EFFICIENT','ECO_PRO','ECO_PRO_PLUS','ECO_PRO_INDIVIDUAL','ADAPTIVE'].includes(mode);
         const unit = (get('statusNewCurrentUnitsStatusExt') || {}).unitOfMeasurementAirPressure;
         const pressure = raw('statusSwitchDriveDynamicSport2','displayBoostPressure',255);
         const factor = [1,2,'KPA','BAR'].includes(unit) ? 0.01 : [3,'PSI'].includes(unit) ? 0.006894757 : null;
@@ -95,13 +101,13 @@ class Readings {
         const boxAt = this.samples.basicDataSet;
         return {
             time: { oil: engineAt && engineAt.time, coolant: engineAt && engineAt.time, atf: boxAt && boxAt.time,
-                gear: Math.max(at('DataPowerTrain2'),at('statusGearboxDrive')),
+                night: at('statusDayNightChangeOver'), gear: Math.max(at('DataPowerTrain2'),at('statusGearboxDrive')),
                 kmh: at('statusCarSpeed2'), range: at('statusRangeTankStatus'),
                 trip: at('statusBordcomputerAverage'), mode: at('statusFESVehicleDynamicSwitchHMI'),
                 torque: at('statusActualValueTorque2'),
                 power: Math.min(at('statusActualValueTorque2'),at('statusEngineSpeed2')),
                 boost: Math.min(at('statusSwitchDriveDynamicSport2'),at('statusNewCurrentUnitsStatusExt')) },
-            sport, hasMode: mode !== undefined && mode !== null, power, torque, boost, night, avg, fuel, range,
+            sport, hasMode, hasLight, power, torque, boost, night, avg, fuel, range,
             ready: park && kmh === 0,
             gear,
             kmh,

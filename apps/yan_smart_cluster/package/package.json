@@ -1,7 +1,7 @@
 {
   "name": "yan_smart_cluster",
-  "version": "0.9.0",
-  "description": "В P можно заменить карту BMW на время прогрева. С Waze температуры переходят по углам.",
+  "version": "0.9.1",
+  "description": "Проверка данных на стоянке, прогрев и переход на Maps on Cluster.",
   "main": "javascript/runner.js",
   "oapAppSettings": {
     "maxDiskUsage": 5242880,

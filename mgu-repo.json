@@ -10,7 +10,7 @@
         "ID7"
       ],
       "title": "Smart Cluster X7",
-      "description": "В P можно заменить карту BMW на время прогрева. С Waze температуры переходят по углам.",
+      "description": "Проверка данных на стоянке, прогрев и переход на Maps on Cluster.",
       "uninstallable": true
     }
   ]
