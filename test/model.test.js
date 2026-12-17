@@ -561,3 +561,38 @@ test('Automatic highway switch changes counter and returns to the selected city 
     for(let i=121;i<=300;i++) assert.deepEqual(step(i,50),['8.5L/100']);
     assert.deepEqual(step(301,50),['12.1L/100']);
 });
+
+test('One ignition cycle from cold P to Waze, Sport, city, parking and master OFF', t => {
+    const h = rig(t);
+    for (const key of ['replaceMap','temperatures','base','city']) h.s.press(key);
+    h.temps(60,61);
+    assert.equal(h.session.replace(),true);
+    assert.equal(h.read('replacement').length,2);
+    h.shown('replacement');
+    h.session.onMap();
+    assert.deepEqual(h.read('map').map(row => row[5]),['corners','corners']);
+    h.shown('map');
+    for (let sec=0; sec<=5; sec++) {
+        h.wait(1000);
+        h.drive('D',32);
+        sportInputs(h);
+        h.temps(84,89);
+        assert.equal(h.session.replace(),false);
+        assert.equal(h.read('map')[0][3],sec < 5 ? 'done' : 'sport');
+    }
+    h.add('statusBordcomputerAverage',{speedAverage1BC1:342,consumptionAverage1BC1:108,
+        statusUnitOfMeasurementSpeedBC:1,statusUnitOfMeasurementConsumptionBC:1});
+    h.add('statusFESVehicleDynamicSwitchHMI',{actualValueModeDrivingExperience:4});
+    assert.deepEqual(h.read('map').map(row=>row[1]),['34km/h','10.8L/100']);
+    h.drive('R',0);
+    assert.equal(h.s.stopLayer,null);
+    h.drive('P',0);
+    h.s.press('summary');
+    assert.ok(h.s.summaryOpen);
+    const old = h.read;
+    h.s.press('master');
+    assert.equal(h.watches,0);
+    assert.equal(h.s.stopLayer,null);
+    assert.deepEqual(old('map'),[]);
+    assert.equal(h.s.p.enabled,false);
+});

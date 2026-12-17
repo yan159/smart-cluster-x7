@@ -452,3 +452,28 @@ test('Replacement requires an explicit warm-up request, P and only the ID7 BMW m
     assert.equal(active(replacing+turn).mode,undefined);
     assert.equal(render.scene(replacing,true,false,false,false,true).mode,undefined);
 });
+
+test('Active BMW warnings and directions take priority even during Waze video', () => {
+    for (const slot of ['103','105']) {
+        const prefix = 'slot 0x'+slot+' status 2: ';
+        const hold = '0x10004f1 class 0 map 1';
+        const behind = '0x1000310 class 0 map 3';
+        assert.equal(render.inspect(map+video+prefix+hold+', '+behind),'');
+        assert.equal(render.inspect(map+video+prefix+behind),'');
+        assert.ok(render.scene(idle+prefix+hold,false,false,true).reason);
+        for (const id of ['0x1000310','0x1000314','0x1234567']) {
+            for (const state of [1,2]) {
+                const entry = id+' class 0 map '+state;
+                for (const scene of [entry,hold+', '+entry,entry+', '+hold]) {
+                    const result = render.scene(map+video+prefix+scene,false,false,true,true);
+                    assert.equal(result.mode, undefined);
+                    assert.equal(result.reason, 'Подсказка BMW');
+                    assert.equal(result.seen,true);
+                }
+            }
+        }
+    }
+    assert.equal(render.inspect(map+video+'slot 0x111 status 2: 0x1000210 class 0 map 1'),'Сообщение BMW');
+    assert.ok(render.inspect(map+video+turn));
+    assert.equal(render.inspect(map+video+turn.replace('shown','hidden')),'');
+});

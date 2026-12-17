@@ -10,7 +10,7 @@
         "ID7"
       ],
       "title": "Smart Cluster X7",
-      "description": "Контрастные карточки температур, Sport, город и трасса. Автозапуск на iDrive 7.",
+      "description": "Тестовая сборка для X7 с iDrive 7. Прогрев в P, Waze, Sport, город и трасса.",
       "uninstallable": true
     }
   ]

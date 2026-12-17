@@ -70,9 +70,18 @@ function scene(text, ownCenter, seenMap, parked, replace, replacing) {
         return blocked('Карта занята. Ожидание');
     }
     if (lines.some(l => /^slot 0x111 .* map [12]\b/.test(l))) return blocked('Сообщение BMW');
+    // ID7 can show a stock warning or turn box while the map feed remains active.
+    // An empty guide hold from cluster-render is not a turn box. Check all other
+    // entries, including a warning sharing the same slot with that hold.
+    const guidance = lines.some(line => {
+        if (!/^slot 0x10[35] /.test(line)) return false;
+        const entries = line.replace(/^slot 0x10[35] status \d+: /,'').split(', ');
+        return entries.some(row => / map [12]\b/.test(row) &&
+            !(feeds === 1 && shown && /^0x0*10004f1 class 0 map 1$/i.test(row)));
+    });
+    if (guidance) return blocked('Подсказка BMW');
     if (feeds === 1 && shown) return { mode:'map', seen:true };
     if (feeds || (seenMap && !parked)) return blocked('Ожидание Maps on Cluster');
-    if (lines.some(l => /^slot 0x10[35] .* map [12]\b/.test(l))) return blocked('Подсказка BMW');
     const slot = slots.length === 1 && /^slot 0x100 status ([12]): (.+)$/.exec(slots[0]);
     if (stockVisible || stockQueued || replacing) {
         if (replace && parked && (!ownCenter || replacing) &&

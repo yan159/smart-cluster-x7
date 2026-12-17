@@ -5,7 +5,7 @@ const render = require('./render.js');
 const profile = require('./profile.js');
 const Model = require('./model.js');
 const health = require('./health.js');
-const version = '0.9.3';
+const version = '1.0.0';
 
 const labels = { oil: 'Масло двигателя', coolant: 'Антифриз', atf: 'Масло АКПП' };
 const on = flag => flag ? 'Вкл' : 'Выкл';

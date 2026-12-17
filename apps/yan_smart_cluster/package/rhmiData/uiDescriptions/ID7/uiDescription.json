@@ -61,7 +61,7 @@
           "rows": [
             {
               "Text": {
-                "value": "Загрузка Smart Cluster 0.9.3",
+                "value": "Загрузка Smart Cluster 1.0.0",
                 "type": "Text"
               }
             }
@@ -589,7 +589,7 @@
           "rows": [
             {
               "Text": {
-                "value": "Расход БК 1",
+                "value": "Расход в городе",
                 "type": "Text"
               }
             }

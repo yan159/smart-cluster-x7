@@ -1,7 +1,7 @@
 {
   "name": "yan_smart_cluster",
-  "version": "0.9.3",
-  "description": "Контрастные карточки температур, Sport, город и трасса. Автозапуск на iDrive 7.",
+  "version": "1.0.0",
+  "description": "Тестовая сборка для X7 с iDrive 7. Прогрев в P, Waze, Sport, город и трасса.",
   "main": "javascript/runner.js",
   "oapAppSettings": {
     "maxDiskUsage": 5242880,

@@ -15,7 +15,7 @@ session = app/'src/session.js'
 code, n = re.subn(r"const version = '[0-9.]+';",f"const version = '{version}';",session.read_text())
 assert n == 1
 session.write_text(code)
-description = 'Контрастные карточки температур, Sport, город и трасса. Автозапуск на iDrive 7.'
+description = 'Тестовая сборка для X7 с iDrive 7. Прогрев в P, Waze, Sport, город и трасса.'
 rows = [
     ('master','Включить Smart Cluster'), ('status','Загрузка Smart Cluster ' + version),
     ('park','Подождите запуска меню'),
@@ -26,7 +26,7 @@ rows = [
     ('oilLimit','Порог масла'), ('coolantLimit','Порог антифриза'), ('atfLimit','Порог АКПП'),
     ('sport','Sport'), ('boost','Наддув'), ('power','Мощность'), ('torque','Момент'),
     ('units','Единицы мощности'), ('night','Затемнение ночью'),
-    ('base','Обычный вид'), ('city','Город'), ('cityCounter','Счетчик города'), ('speedSource','Источник скорости'), ('avg','Средняя скорость'), ('fuel','Расход БК 1'),
+    ('base','Обычный вид'), ('city','Город'), ('cityCounter','Счетчик города'), ('speedSource','Источник скорости'), ('avg','Средняя скорость'), ('fuel','Расход в городе'),
     ('highway','Трасса'), ('highwayFuel','Расход на трассе'), ('range','Запас хода'), ('switching','Автопереход на трассу'),
     ('saved','Настройки'), ('reset','Сбросить настройки')
 ]
