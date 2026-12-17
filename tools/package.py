@@ -9,7 +9,7 @@ app = root / 'apps/yan_smart_cluster'
 package = app / 'package'
 ui = package / 'rhmiData/uiDescriptions/ID7'
 version = sys.argv[1]
-description = 'Температуры и автоматический прогрев на карте Maps on Cluster. iDrive 7.'
+description = 'Прогрев и Sport на карте Maps on Cluster. iDrive 7.'
 rows = [
     ('master','Включить Smart Cluster'), ('status','Виджеты выключены'),
     ('park','Настройки доступны на стоянке'), ('preview','Показать на карте на 30 с'),
@@ -17,6 +17,8 @@ rows = [
     ('layout','Расположение'), ('warmup','Прогрев'),
     ('oil','Масло двигателя'), ('coolant','Антифриз'), ('atf','Масло АКПП'),
     ('oilLimit','Порог масла'), ('coolantLimit','Порог антифриза'), ('atfLimit','Порог АКПП'),
+    ('sport','Sport'), ('boost','Наддув'), ('power','Мощность'), ('torque','Момент'),
+    ('units','Единицы мощности'), ('night','Затемнение ночью'),
     ('saved','Настройки'), ('reset','Сбросить настройки')
 ]
 

@@ -4,8 +4,8 @@ const fs = require('fs');
 const path = require('path');
 
 const limits = { oil: 80, coolant: 85, atf: 60 };
-const defaults = { resume: false, auto: false, warmup: true, oil: true, coolant: true, atf: true };
-const choices = { layout: ['top','left','corners'] };
+const defaults = { resume: false, auto: false, warmup: true, sport: true, boost: true, power: true, torque: true, night: true, oil: true, coolant: true, atf: true };
+const choices = { units: ['kW','PS'], layout: ['top','left','corners'] };
 
 function normalize(input) {
     const p = Object.assign({}, defaults);

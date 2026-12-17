@@ -3,7 +3,10 @@
 const subscriptions = [
     ['infrastructure.VehicleInformation', 'statusGearboxDrive', 'DataPowerTrain2'],
     ['infotainment.vehicle.Vehicle2', 'statusCarSpeed2'],
-    ['infotainment.vehicle.CDS', 'statusEngineTemperature'],
+    ['infotainment.vehicle.CDS', 'statusEngineTemperature', 'statusEngineSpeed2'],
+    ['infotainment.drivingexcitement.FES', 'statusActualValueTorque2', 'statusSwitchDriveDynamicSport2',
+        'statusFESVehicleDynamicSwitchHMI'],
+    ['infotainment.vehicle.Vehicle', 'statusNewCurrentUnitsStatusExt', 'statusDayNightChangeOver'],
     ['infrastructure.analytics.BasicDataSet', 'basicDataSet']
 ];
 
@@ -61,10 +64,33 @@ class Readings {
         const temp = get('statusEngineTemperature') || {};
         const box = get('basicDataSet') || {};
         const kmh = Number.isInteger(speed) && speed >= 0 && speed < 65535 ? speed / 64 : null;
+        const at = k => this.samples[k] ? this.samples[k].time : -1;
+        const raw = (key, member, max) => {
+            const n = (get(key) || {})[member];
+            return Number.isInteger(n) && n >= 0 && n < max ? n : null;
+        };
+        const mode = (get('statusFESVehicleDynamicSwitchHMI') || {}).actualValueModeDrivingExperience;
+        const sport = [1,2,3,'SPORT_DYNAMIC','SPORT_EXPERT','SPORT_INDIVIDUAL','SPORT','SPORT_PLUS'].includes(mode);
+        const ambient = get('statusDayNightChangeOver');
+        const night = [2,'NACHT'].includes(ambient && (ambient.dayNightChangeOver || ambient));
+        const unit = (get('statusNewCurrentUnitsStatusExt') || {}).unitOfMeasurementAirPressure;
+        const pressure = raw('statusSwitchDriveDynamicSport2','displayBoostPressure',255);
+        const factor = [1,2,'KPA','BAR'].includes(unit) ? 0.01 : [3,'PSI'].includes(unit) ? 0.006894757 : null;
+        const boost = pressure === null || !factor ? null : pressure*factor;
+        const tr = raw('statusActualValueTorque2','actualValueTorqueCrankshaft',4095);
+        const torque = tr === null || tr < 2047 ? null : (tr - 2047) / 2;
+        const rpm = raw('statusEngineSpeed2','actualValueRPMEngineCrankshaft',65535);
+        const skew = Math.abs(at('statusEngineSpeed2')-at('statusActualValueTorque2'));
+        const power = torque === null || !rpm || rpm > 32000 || skew > 800 ? null : torque * rpm / 4 / 9549.297;
         const engineAt = this.samples.statusEngineTemperature;
         const boxAt = this.samples.basicDataSet;
         return {
-            time: { oil: engineAt && engineAt.time, coolant: engineAt && engineAt.time, atf: boxAt && boxAt.time },
+            time: { oil: engineAt && engineAt.time, coolant: engineAt && engineAt.time, atf: boxAt && boxAt.time,
+                mode: at('statusFESVehicleDynamicSwitchHMI'),
+                torque: at('statusActualValueTorque2'),
+                power: Math.min(at('statusActualValueTorque2'),at('statusEngineSpeed2')),
+                boost: Math.min(at('statusSwitchDriveDynamicSport2'),at('statusNewCurrentUnitsStatusExt')) },
+            sport, power, torque, boost, night,
             ready: park && kmh === 0,
             gear,
             kmh,
@@ -86,11 +112,12 @@ function watch(builders, receive) {
     const unsubscribe = [];
     function observe(field, name) {
         if (!field || closed) return;
-        let serial = 0, pending = false;
+        let serial = 0, pending = false, lastEvent = -Infinity;
         function update(data) {
             if (closed) return;
             serial++;
-            receive(name, data, clock());
+            lastEvent = clock();
+            receive(name, data, lastEvent);
         }
         Promise.resolve().then(() => field.subscribe(update)).then(id => {
             if (typeof field.unsubscribe !== 'function') return;
@@ -100,7 +127,7 @@ function watch(builders, receive) {
         }).catch(() => {});
         // On ID7 the gearbox and BasicDataSet fields only send notifications.
         // Some SDK wrappers still expose a getter even if the unit has none.
-        if (name !== 'statusCarSpeed2' && name !== 'statusEngineTemperature') return;
+        if (['DataPowerTrain2','basicDataSet','statusGearboxDrive'].includes(name)) return;
         if (typeof field.getValue !== 'function') return;
         // A delayed read must never override a newer notification or revive stale data.
         async function poll() {
@@ -115,7 +142,11 @@ function watch(builders, receive) {
             }
             pending = false;
         }
-        timers.push(setInterval(poll, 750));
+        // Notifications normally supply fast-changing inputs. Read only quiet fields.
+        const every = ['statusCarSpeed2','statusEngineTemperature'].includes(name) ? 750 : 1200;
+        timers.push(setInterval(() => {
+            if (clock() - lastEvent >= every) poll();
+        }, every));
         poll();
     }
     async function connect(row) {

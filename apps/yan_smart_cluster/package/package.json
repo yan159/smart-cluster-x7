@@ -1,7 +1,7 @@
 {
   "name": "yan_smart_cluster",
-  "version": "0.3.0",
-  "description": "Температуры и автоматический прогрев на карте Maps on Cluster. iDrive 7.",
+  "version": "0.4.0",
+  "description": "Прогрев и Sport на карте Maps on Cluster. iDrive 7.",
   "main": "javascript/runner.js",
   "oapAppSettings": {
     "maxDiskUsage": 5242880,

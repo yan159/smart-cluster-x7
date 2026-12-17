@@ -86,7 +86,8 @@
         "1"
       ],
       "attributes": {
-        "statusEngineTemperature": "rs"
+        "statusEngineTemperature": "rs",
+        "statusEngineSpeed2": "rs"
       }
     },
     "de.bmw.infrastructure.analytics.BasicDataSet": {
@@ -95,6 +96,16 @@
       ],
       "attributes": {
         "basicDataSet": "s"
+      }
+    },
+    "de.bmw.infotainment.drivingexcitement.FES": {
+      "instances": [
+        "1"
+      ],
+      "attributes": {
+        "statusActualValueTorque2": "rs",
+        "statusSwitchDriveDynamicSport2": "rs",
+        "statusFESVehicleDynamicSwitchHMI": "rs"
       }
     }
   },

@@ -49,7 +49,13 @@ class Session {
         this.model = new Model();
         this.stopWatch = this.service.watch(this.builders, (field, value, time) => {
             this.values.receive(field, value, time);
-            this.check();
+            // Gear and speed immediately revoke permission. Coalesce other fast notifications.
+            if (['statusGearboxDrive','DataPowerTrain2','statusCarSpeed2','statusEngineTemperature',
+                'basicDataSet','statusFESVehicleDynamicSwitchHMI'].includes(field)) {
+                this.deferPaint = true;
+                this.check();
+                this.deferPaint = false;
+            }
         });
         this.interval = setInterval(() => this.check(), 200);
         this.check();
@@ -176,11 +182,15 @@ class Session {
             if (this.stopLayer && !items.length) this.stop('');
             if (!this.stopLayer && items.length && now >= this.retryAt) this.start('auto', now);
         }
+        if (this.lastPaint !== undefined && now - this.lastPaint < 180 && this.deferPaint) return;
+        this.lastPaint = now;
         const speed = data.kmh === null ? '?' : data.kmh === 0 ? '0' : '>0';
         let status = this.note || (this.stopWatch ? this.reason(data) || 'Можно запустить тест' : 'Виджеты выключены');
         if (this.stopWatch && this.p.auto && !this.note && data.ready) status = 'Авто. Карта без виджетов';
+        const first = this.items(now,data)[0];
+        const scene = first && first[3] === 'sport' ? 'Sport' : 'Прогрев';
         if (this.shown) status = this.kind === 'preview' ?
-            'Тест. Осталось ' + Math.ceil((this.until - now) / 1000) + ' с' : 'Авто. Прогрев';
+            'Тест. Осталось ' + Math.ceil((this.until - now) / 1000) + ' с' : 'Авто. ' + scene;
         const view = {
             master: this.stopWatch ? 'Выключить Smart Cluster' : 'Включить Smart Cluster',
             status,
@@ -190,6 +200,9 @@ class Session {
             drive: 'Показ в D на эту поездку    ' + on(this.drive),
             layout: 'Расположение    ' + ({top: 'Сверху',left: 'Слева',corners: 'По углам'})[this.p.layout],
             warmup: 'Прогрев    ' + on(this.p.warmup),
+            sport: 'Sport    ' + on(this.p.sport) + (data.sport ? '   Активен' : ''),
+            units: 'Мощность    ' + (this.p.units === 'PS' ? 'л.с.' : 'кВт'),
+            night: 'Затемнение ночью    ' + on(this.p.night),
             saved: this.saved,
             reset: 'Вернуть исходные настройки'
         };
@@ -197,6 +210,12 @@ class Session {
             const value = Number.isInteger(data[k]) ? data[k] + ' °C' : 'нет данных';
             view[k] = labels[k] + '    ' + (!this.p[k] ? 'Выкл' : this.stopWatch ? value : 'Вкл');
             view[k+'Limit'] = labels[k] + '    скрыть выше ' + this.p[k+'Limit'] + ' °C';
+        }
+        const metrics = this.model.sport(data,this.p);
+        const titles = {boost:'Наддув', power:'Мощность', torque:'Момент'};
+        for (const k of Object.keys(titles)) {
+            const cell = metrics.find(row => row[0] === k.toUpperCase());
+            view[k] = titles[k] + '    ' + (!this.p[k] ? 'Выкл' : cell ? cell[1] : this.stopWatch ? 'нет данных' : 'Вкл');
         }
         this.display(view);
     }

@@ -332,6 +332,138 @@
           ]
         },
         "25": {
+          "type": "button",
+          "name": "sport",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Sport",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "26": {
+          "type": "button",
+          "name": "boost",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Наддув",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "27": {
+          "type": "button",
+          "name": "power",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Мощность",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "28": {
+          "type": "button",
+          "name": "torque",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Момент",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "29": {
+          "type": "button",
+          "name": "units",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Единицы мощности",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "30": {
+          "type": "button",
+          "name": "night",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Затемнение ночью",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "31": {
           "type": "label",
           "name": "saved",
           "properties": {
@@ -353,7 +485,7 @@
             }
           ]
         },
-        "26": {
+        "32": {
           "type": "button",
           "name": "reset",
           "properties": {

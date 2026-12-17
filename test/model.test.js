@@ -156,3 +156,58 @@ test('Fresh gear without speed cannot permit moving or parked overlays', () => {
     m.update(d,p);
     assert.deepEqual(m.auto(d,p,true),[]);
 });
+
+function sportInputs(h) {
+    h.add('statusNewCurrentUnitsStatusExt',{unitOfMeasurementAirPressure:'BAR'});
+    h.add('statusEngineSpeed2',{actualValueRPMEngineCrankshaft:12000});
+    h.add('statusActualValueTorque2',{actualValueTorqueCrankshaft:3047});
+    h.add('statusSwitchDriveDynamicSport2',{displayBoostPressure:124});
+    h.add('statusFESVehicleDynamicSwitchHMI',{actualValueModeDrivingExperience:'SPORT_DYNAMIC'});
+}
+
+test('Warm-up precedes Sport, units convert, toggles apply and leaving Sport clears its layer', t => {
+    const h = rig(t);
+    h.temps(50,60);
+    h.s.press('auto');
+    h.s.press('drive');
+    sportInputs(h);
+    h.drive('D',22);
+    assert.equal(h.read()[0][0],'OIL');
+    h.drive('P',0);
+    h.s.press('warmup');
+    h.s.press('drive');
+    assert.equal(h.s.stopLayer,null);
+    h.drive('D',21);
+    assert.deepEqual(h.read().map(x => x[1]),['1.24bar','157kW','500Nm']);
+    h.add('statusFESVehicleDynamicSwitchHMI',{actualValueModeDrivingExperience:4});
+    assert.equal(h.s.stopLayer,null);
+    h.drive('P',0);
+    h.s.press('units');
+    h.s.press('boost');
+    h.s.press('drive');
+    h.drive('D',10);
+    h.add('statusFESVehicleDynamicSwitchHMI',{actualValueModeDrivingExperience:2});
+    assert.deepEqual(h.read().map(x => x[1]),['214PS','500Nm']);
+    h.wait(2000);
+    h.drive('D',12);
+    h.wait(500);
+    assert.equal(h.s.stopLayer,null);
+});
+
+test('Bad units, stale pressure, sentinel values and mismatched RPM never create readings', () => {
+    const r = new Readings();
+    const add = (k,v) => r.receive(k,v,0);
+    add('statusSwitchDriveDynamicSport2',{displayBoostPressure:145});
+    assert.equal(r.read(0).boost,null);
+    add('statusNewCurrentUnitsStatusExt',{unitOfMeasurementAirPressure:3});
+    assert.equal(r.read(0).boost.toFixed(2),'1.00');
+    add('statusDayNightChangeOver',{dayNightChangeOver:'NACHT'});
+    assert.equal(r.read(0).night,true);
+    add('statusActualValueTorque2',{actualValueTorqueCrankshaft:4095});
+    assert.equal(r.read(0).torque,null);
+    add('statusActualValueTorque2',{actualValueTorqueCrankshaft:2600});
+    r.receive('statusEngineSpeed2',{actualValueRPMEngineCrankshaft:8000},1000);
+    assert.equal(r.read(1000).power,null);
+    assert.equal(r.read(3000).boost,null);
+    assert.equal(r.read(3000).night,false);
+});

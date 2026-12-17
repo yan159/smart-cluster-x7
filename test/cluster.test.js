@@ -131,7 +131,9 @@ test('ID7 only subscribes to the three fields without getters, even with generic
         'de.bmw.infrastructure.VehicleInformation': { statusGearboxDrive: 's', DataPowerTrain2: 's' },
         'de.bmw.infrastructure.analytics.BasicDataSet': { basicDataSet: 's' },
         'de.bmw.infotainment.vehicle.Vehicle2': { statusCarSpeed2: 'rs' },
-        'de.bmw.infotainment.vehicle.CDS': { statusEngineTemperature: 'rs' }
+        'de.bmw.infotainment.vehicle.CDS': { statusEngineTemperature: 'rs', statusEngineSpeed2: 'rs' },
+        'de.bmw.infotainment.drivingexcitement.FES': { statusActualValueTorque2:'rs',
+            statusSwitchDriveDynamicSport2:'rs', statusFESVehicleDynamicSwitchHMI:'rs' }
     };
     const manifest = require('../apps/yan_smart_cluster/package/manifest.json');
     for (const [iface, attrs] of Object.entries(expected)) {
@@ -152,7 +154,7 @@ test('ID7 only subscribes to the three fields without getters, even with generic
     }, (key, data) => r.receive(key, data, 0));
     t.after(close);
     await new Promise(resolve => setImmediate(resolve));
-    assert.deepEqual(getters.sort(), ['statusCarSpeed2', 'statusEngineTemperature']);
+    assert.deepEqual(getters.sort(), Object.values(expected).flatMap(o => Object.keys(o)).filter(k => !fields.includes(k)).sort());
     for (const field of fields) assert.equal(typeof events[field], 'function');
     events.statusCarSpeed2({ speedVehicleCentreOfGravity: 0 });
     assert.equal(r.read(0).ready, false);

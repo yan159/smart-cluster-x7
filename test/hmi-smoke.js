@@ -52,7 +52,8 @@ const builders = {
             statusEngineTemperature: { temperatureEngineDrive: 117, temperatureEngineOilDrive: 93 },
             basicDataSet: { valueTemperatureTransmissionOil: 99 }
         };
-        const attrs = manifest.proxies[iface].attributes;
+        const attrs = manifest.proxies[iface].attributes ||
+            { statusDayNightChangeOver:'rs', statusNewCurrentUnitsStatusExt:'rs' };
         Object.keys(attrs).forEach(k => {
             const eventOnly = ['statusGearboxDrive', 'DataPowerTrain2', 'basicDataSet'].includes(k);
             assert.strictEqual(attrs[k], eventOnly ? 's' : 'rs');
@@ -96,7 +97,9 @@ async function smoke() {
     app.rhmiApplication.emit('userEvent',{ eventType:'ACTION',sourceId:cells.master.getId() });
     await tick();
     await tick();
-    assert.strictEqual(count,4);
+    assert.strictEqual(count,6);
+    app.x7.check();
+    await tick();
     assert.ok(values.park.includes('Селектор P'));
     assert.ok(values.oil.includes('45 °C'));
     assert.ok(values.coolant.includes('69 °C'));
