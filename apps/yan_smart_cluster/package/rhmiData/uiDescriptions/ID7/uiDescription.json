@@ -61,7 +61,7 @@
           "rows": [
             {
               "Text": {
-                "value": "Загрузка Smart Cluster 1.1.0",
+                "value": "Загрузка Smart Cluster 1.2.0",
                 "type": "Text"
               }
             }
@@ -443,6 +443,50 @@
         },
         "30": {
           "type": "button",
+          "name": "graph",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "График мощности за 30 с",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "31": {
+          "type": "label",
+          "name": "peaks",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 0,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Пики в D",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "32": {
+          "type": "button",
           "name": "units",
           "properties": {
             "Visible": {
@@ -463,7 +507,7 @@
             }
           ]
         },
-        "31": {
+        "33": {
           "type": "button",
           "name": "night",
           "properties": {
@@ -485,7 +529,7 @@
             }
           ]
         },
-        "32": {
+        "34": {
           "type": "button",
           "name": "base",
           "properties": {
@@ -507,7 +551,7 @@
             }
           ]
         },
-        "33": {
+        "35": {
           "type": "button",
           "name": "city",
           "properties": {
@@ -529,7 +573,7 @@
             }
           ]
         },
-        "34": {
+        "36": {
           "type": "button",
           "name": "cityCounter",
           "properties": {
@@ -551,7 +595,7 @@
             }
           ]
         },
-        "35": {
+        "37": {
           "type": "button",
           "name": "speedSource",
           "properties": {
@@ -573,7 +617,7 @@
             }
           ]
         },
-        "36": {
+        "38": {
           "type": "button",
           "name": "avg",
           "properties": {
@@ -595,7 +639,7 @@
             }
           ]
         },
-        "37": {
+        "39": {
           "type": "button",
           "name": "fuel",
           "properties": {
@@ -617,7 +661,7 @@
             }
           ]
         },
-        "38": {
+        "40": {
           "type": "button",
           "name": "highway",
           "properties": {
@@ -639,7 +683,7 @@
             }
           ]
         },
-        "39": {
+        "41": {
           "type": "button",
           "name": "highwayFuel",
           "properties": {
@@ -661,7 +705,7 @@
             }
           ]
         },
-        "40": {
+        "42": {
           "type": "button",
           "name": "range",
           "properties": {
@@ -683,7 +727,7 @@
             }
           ]
         },
-        "41": {
+        "43": {
           "type": "button",
           "name": "switching",
           "properties": {
@@ -705,7 +749,7 @@
             }
           ]
         },
-        "42": {
+        "44": {
           "type": "label",
           "name": "saved",
           "properties": {
@@ -727,7 +771,7 @@
             }
           ]
         },
-        "43": {
+        "45": {
           "type": "button",
           "name": "reset",
           "properties": {

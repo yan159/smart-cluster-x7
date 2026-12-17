@@ -144,6 +144,10 @@ class Model {
         const ps = p.units === 'PS';
         metric('power', data.power === null ? null : data.power / (ps ? 0.73549875 : 1),
             p.units, 0, ps ? 400 : 294);
+        if (p.graph && this.trip.curve.length) {
+            const card = items.find(item => item[0] === 'POWER');
+            if (card) card[6] = { graph:this.trip.graph(data.time.kmh) };
+        }
         metric('torque', data.torque, 'Nm', 0, 760);
         return items;
     }

@@ -5,7 +5,7 @@ const render = require('./render.js');
 const profile = require('./profile.js');
 const Model = require('./model.js');
 const health = require('./health.js');
-const version = '1.1.0';
+const version = '1.2.0';
 
 const labels = { oil: 'Масло двигателя', coolant: 'Антифриз', atf: 'Масло АКПП' };
 const on = flag => flag ? 'Вкл' : 'Выкл';
@@ -49,7 +49,8 @@ class Session {
             this.values.receive(field, value, time);
             // Gear and speed immediately revoke permission. Coalesce other fast notifications.
             if (['statusGearboxDrive','DataPowerTrain2','statusCarSpeed2','statusEngineTemperature',
-                'basicDataSet','statusFESVehicleDynamicSwitchHMI'].includes(field)) {
+                'basicDataSet','statusFESVehicleDynamicSwitchHMI','statusActualValueTorque2',
+                'statusEngineSpeed2','statusSwitchDriveDynamicSport2'].includes(field)) {
                 this.check(true);
             }
         });
@@ -222,6 +223,8 @@ class Session {
             speedSource: 'Средняя скорость    ' + (this.p.speedSource === 'drive' ? 'За поездку в D' : city.name),
             layout: 'Расположение    ' + ({top: 'Сверху',left: 'Слева',corners: 'По углам'})[this.p.layout],
             temperatures: 'Температуры    ' + ({always:'Всегда',warmup:'До прогрева',off:'Выкл'})[this.p.temperatures],
+            graph: 'График мощности за 30 с    ' + on(this.p.graph),
+            peaks: 'Пики в D    ' + (data.ready ? this.model.trip.peakLabel(this.p.units) : 'доступны в P'),
             units: 'Мощность    ' + (this.p.units === 'PS' ? 'л.с.' : 'кВт'),
             night: 'Затемнение ночью    ' + on(this.p.night),
             base: 'Обычный вид    ' + ({map:'Карта',city:'Город',highway:'Трасса'})[this.p.base],

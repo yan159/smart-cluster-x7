@@ -1,7 +1,7 @@
 {
   "name": "yan_smart_cluster",
-  "version": "1.1.0",
-  "description": "Оценка прогрева и плавное появление температур в P. Тест для iDrive 7.",
+  "version": "1.2.0",
+  "description": "Sport Pro, пики и график мощности за 30 секунд. Тест для iDrive 7.",
   "main": "javascript/runner.js",
   "oapAppSettings": {
     "maxDiskUsage": 5242880,

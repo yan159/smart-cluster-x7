@@ -628,3 +628,28 @@ test('Heating estimates need a sustained rise and no gap. BMW is released before
     h.wait(5000);
     assert.equal(h.s.stopLayer,null);
 });
+
+test('Sport trend has thirty one-second bins, gaps stay empty and trip peaks reset at departure', t => {
+    const h = rig(t);
+    h.drive('D',30);
+    for (let i=0;i<=32;i++) {
+        h.drive('D',30);
+        if (i !== 20) sportInputs(h);
+        if (i===2) h.add('statusSwitchDriveDynamicSport2',{displayBoostPressure:210});
+        h.wait(1000);
+    }
+    const power = h.read('map').find(row=>row[0]==='POWER');
+    assert.equal(power[6].graph.length,30);
+    assert.equal(power[6].graph[17],null);
+    assert.ok(power[6].graph[29] > 0.5);
+    h.drive('P',0);
+    h.wait(200);
+    assert.match(h.view.peaks,/157 кВт +500 Нм +2.10 бар/);
+    h.s.press('graph');
+    h.s.press('units');
+    assert.match(h.view.peaks,/214 л.с./);
+    h.drive('D',10);
+    assert.deepEqual(h.s.model.trip.peaks,{});
+    sportInputs(h);
+    assert.equal(h.read('map').find(row=>row[0]==='POWER')[6],undefined);
+});

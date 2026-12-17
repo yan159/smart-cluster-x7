@@ -12,6 +12,9 @@ class Trip {
         this.previous = null;
         this.parked = false;
         this.partial = false;
+        this.peaks = {};
+        this.departure = null;
+        this.curve = [];
     }
 
     update(data) {
@@ -29,6 +32,20 @@ class Trip {
         }
         if (!this.previous && at < data.time.gear) return;
         if (this.parked) this.reset();
+        if (this.departure === null) this.departure = at;
+        for (const key of ['power','torque','boost','oil']) {
+            const value = data[key], time = data.time[key];
+            if (Number.isFinite(value) && Number.isFinite(time) && time >= this.departure &&
+                (this.peaks[key] === undefined || value > this.peaks[key])) this.peaks[key] = value;
+        }
+        const sec = Math.floor(at/1000);
+        while (this.curve.length && sec-this.curve[0].sec >= 30) this.curve.shift();
+        if (Number.isFinite(data.power) && data.time.power >= this.departure) {
+            const bin = Math.floor(data.time.power/1000);
+            const last = this.curve[this.curve.length-1];
+            if (!last || bin > last.sec) this.curve.push({sec:bin,kw:data.power});
+            else if (bin === last.sec) last.kw = Math.max(last.kw,data.power);
+        }
         if (this.previous) {
             const dt = at - this.previous.at;
             if (dt === 0) {
@@ -41,6 +58,24 @@ class Trip {
             } else this.partial = true;
         }
         this.previous = { at, speed };
+    }
+
+    graph(now) {
+        const samples = Array(30).fill(null);
+        for (const bin of this.curve) {
+            const i = 29 + bin.sec - Math.floor(now/1000);
+            if (i >= 0 && i < 30) samples[i] = Math.min(1,bin.kw/294);
+        }
+        return samples;
+    }
+
+    peakLabel(units) {
+        const p = this.peaks, ps = units === 'PS';
+        const values = [];
+        if (Number.isFinite(p.power)) values.push(Math.round(p.power/(ps ? 0.73549875 : 1))+(ps ? ' л.с.' : ' кВт'));
+        if (Number.isFinite(p.torque)) values.push(Math.round(p.torque)+' Нм');
+        if (Number.isFinite(p.boost)) values.push(p.boost.toFixed(2)+' бар');
+        return values.join('   ') || 'нет данных';
     }
 
     average() {

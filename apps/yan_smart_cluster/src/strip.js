@@ -94,6 +94,30 @@ function draw(items, size, boxHeight) {
         for (const k of unit) cursor += mask(k, cursor, baseline, silver);
         // Only gauges have a scale. A trip average or range never implies a full bar.
         if (plain) return;
+        if (style === 'sport') {
+            const colors = [[78,192,251],[62,99,211],[243,54,74]];
+            colors.forEach((color,i) => {
+                const rgb = tone(color);
+                for (let y=0;y<4;y++) for (let dx=0;dx<4;dx++) {
+                    const pos = ((6+y)*width+x+33+i*5+3-y+dx)*4;
+                    rgba.set(rgb,pos);
+                    rgba[pos+3] = 255;
+                }
+            });
+            const graph = item[6] && item[6].graph;
+            if (graph) {
+                graph.forEach((v,i) => {
+                    if (v === null) return;
+                    const h = 1+Math.round(7*v);
+                    for (let row=0;row<h;row++) for (let dx=0;dx<3;dx++) {
+                        const at = ((37-row)*width+x+14+4*i+dx)*4;
+                        rgba.set(i < 10 ? tone(colors[0]) : i < 20 ? tone([87,135,255]) : accent,at);
+                        rgba[at+3] = 255;
+                    }
+                });
+                return;
+            }
+        }
         const track = large ? 150 : 114;
         const end = Math.max(0, Math.min(1, level === undefined ? 1 : level)) * track;
         const rest = tone([56,75,90]);
