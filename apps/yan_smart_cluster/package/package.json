@@ -1,7 +1,7 @@
 {
   "name": "yan_smart_cluster",
-  "version": "1.3.0",
-  "description": "Путешествие, время по запасу хода и напоминание об отдыхе. Тест для iDrive 7.",
+  "version": "1.4.0",
+  "description": "Сводка поездки и локальная история по выбору. Тест для iDrive 7.",
   "main": "javascript/runner.js",
   "oapAppSettings": {
     "maxDiskUsage": 5242880,

@@ -679,3 +679,43 @@ test('Travel measures D distance and time, estimates range time only after five 
     assert.deepEqual(step(4520),[]);
     assert.equal(m.trip.remaining(200),null);
 });
+
+test('History is opt-in, parked once per trip, limited to ten summaries, clear needs confirmation', t => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(),'x7-trips-'));
+    t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+    const archive = require('../apps/yan_smart_cluster/src/history').storage(dir);
+    const h = rig(t);
+    h.s.archive = archive;
+    function drive(kmh) {
+        h.wait(100);
+        h.drive('D',kmh);
+        h.temps(85,90);
+        sportInputs(h);
+        h.wait(1000);
+        h.drive('D',kmh);
+        h.drive('P',0);
+        h.wait(300);
+    }
+    drive(30);
+    assert.deepEqual(fs.readdirSync(dir),[]);
+    h.s.press('keepTrips');
+    for (let i=1;i<=12;i++) drive(i*10);
+    assert.equal(archive.read().length,10);
+    assert.equal(archive.read()[0].km,120/3600);
+    assert.equal(archive.read()[9].km,30/3600);
+    assert.deepEqual(Object.keys(archive.read()[0]).sort(),['elapsed','km','partial','peaks','warm']);
+    h.s.press('archive');
+    assert.match(h.view.archive,/1\/10/);
+    assert.match(h.view.status,/85 °C/);
+    assert.match(h.view.park,/500 Нм/);
+    h.s.press('archive');
+    assert.match(h.view.archive,/2\/10/);
+    h.s.press('keepTrips');
+    drive(42);
+    assert.equal(archive.read()[0].km,120/3600);
+    assert.deepEqual(h.s.logs,[]);
+    h.s.press('erase');
+    assert.equal(archive.read().length,10);
+    h.s.press('erase');
+    assert.deepEqual(archive.read(),[]);
+});

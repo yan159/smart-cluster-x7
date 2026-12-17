@@ -1,12 +1,13 @@
 'use strict';
 
-// Integrate only consecutive, fresh D samples. Keep no history, coordinates or disk state.
+// Integrate only consecutive, fresh D samples. The live buffer never goes to disk.
 class Trip {
     constructor() {
         this.reset();
     }
 
     reset() {
+        this.recorded = false;
         this.elapsed = 0;
         this.moving = 0;
         this.stopped = 0;
@@ -114,7 +115,7 @@ class Trip {
         if (!this.parked || !this.km) return 'Нет поездки в D';
         const secs = Math.floor(this.elapsed / 1000);
         const clock = Math.floor(secs/60) + ':' + ('0'+secs%60).slice(-2);
-        const speed = this.average();
+        const speed = this.partial ? null : this.average();
         return (this.partial ? 'Часть D' : 'В D') + '    ' + this.km.toFixed(2) + ' км    ' + clock +
             (speed === null ? '' : '    ' + speed + ' км/ч');
     }

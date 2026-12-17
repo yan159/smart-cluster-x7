@@ -5,7 +5,8 @@ const render = require('./render.js');
 const profile = require('./profile.js');
 const Model = require('./model.js');
 const health = require('./health.js');
-const version = '1.3.0';
+const history = require('./history.js');
+const version = '1.4.0';
 
 const labels = { oil: 'Масло двигателя', coolant: 'Антифриз', atf: 'Масло АКПП' };
 const on = flag => flag ? 'Вкл' : 'Выкл';
@@ -15,7 +16,11 @@ class Session {
         this.builders = builders;
         this.display = display;
         this.service = service || { watch: signals.watch, start: render.start, now: signals.clock,
-            store: profile.storage(process.cwd()) };
+            history:history.storage(process.cwd()), store: profile.storage(process.cwd()) };
+        this.archive = this.service.history;
+        this.logs = [];
+        this.page = -1;
+        this.eraseUntil = 0;
         this.store = this.service.store;
         this.p = this.store ? this.store.load() : profile.normalize();
         this.saved = 'Профиль X7';
@@ -43,6 +48,7 @@ class Session {
         this.values = new signals.Readings();
         this.model = new Model();
         this.p.enabled = true;
+        this.logs = this.archive && this.p.keepTrips ? this.archive.read() : [];
         const id = ++this.watchId;
         this.stopWatch = this.service.watch(this.builders, (field, value, time) => {
             if (id !== this.watchId) return;
@@ -76,6 +82,9 @@ class Session {
         this.stopWatch = null;
         this.model = new Model();
         this.summaryOpen = false;
+        this.page = -1;
+        this.logs = [];
+        this.eraseUntil = 0;
         this.healthPage = 0;
         this.values = new signals.Readings();
         this.check();
@@ -98,9 +107,29 @@ class Session {
         } else if (name === 'health') {
             this.healthPage = health.next(this.healthPage);
         } else if (name === 'summary') {
+            this.page = -1;
             this.summaryOpen = !this.summaryOpen;
+        } else if (name === 'archive') {
+            if (!this.logs.length && this.summaryOpen) this.summaryOpen = false;
+            if (this.logs.length) {
+                this.page = (this.page+1)%this.logs.length;
+                this.summaryOpen = true;
+            }
+        } else if (name === 'erase') {
+            const now = this.service.now();
+            if (now < this.eraseUntil) {
+                this.eraseUntil = 0;
+                if (this.archive && this.archive.save([])) {
+                    this.logs = [];
+                    this.page = -1;
+                    this.summaryOpen = false;
+                    this.saved = 'История очищена';
+                } else this.saved = 'Ошибка очистки истории';
+            } else this.eraseUntil = now+5000;
         } else if (name === 'reset' || Object.prototype.hasOwnProperty.call(this.p, name)) {
             this.stop('');
+            this.page = -1;
+            this.summaryOpen = false;
             if (name === 'reset') {
                 this.p = profile.normalize({enabled:true});
                 this.model = new Model();
@@ -108,6 +137,9 @@ class Session {
                 profile.next(this.p, name);
                 // Set the preferred handoff layout once. Later manual choices still apply.
                 if (name === 'replaceMap' && this.p.replaceMap) this.p.layout = 'corners';
+            }
+            if (name === 'reset' || name === 'keepTrips') {
+                this.logs = this.archive && this.p.keepTrips ? this.archive.read() : [];
             }
             this.retryAt = 0;
             this.save();
@@ -183,7 +215,21 @@ class Session {
     check(deferPaint) {
         const now = this.service.now(), data = this.values.read(now);
         this.model.update(data, this.p);
+        const tripNow = this.model.trip;
+        if (data.ready && tripNow.km > 0 && !tripNow.recorded) {
+            tripNow.recorded = true;
+            const end = this.model.finished;
+            tripNow.warm = end !== null && end >= tripNow.departure ? end-this.model.started : null;
+            if (this.p.keepTrips && this.archive) {
+                const row = history.clean(tripNow);
+                const rows = [row].concat(this.logs).slice(0,10);
+                if (row && this.archive.save(rows)) this.logs = rows;
+                else this.saved = 'Ошибка сохранения поездки';
+            }
+        }
         if (!data.ready) {
+            this.eraseUntil = 0;
+            this.page = -1;
             this.summaryOpen = false;
             this.healthPage = 0;
         }
@@ -214,6 +260,9 @@ class Session {
             park: this.stopWatch ? 'Селектор ' + data.gear + '     Скорость ' + speed + ' км/ч' : 'Для запуска нажмите первую строку',
             replaceMap: 'Заменять карту BMW при прогреве    ' + on(this.p.replaceMap),
             warmInfo: this.model.progress(now,this.p) || 'Оценка прогрева    нет прогноза',
+            archive: 'История в P    ' + (this.p.keepTrips ? this.logs.length+' из 10' : 'Выкл'),
+            keepTrips: 'Сохранять 10 поездок    ' + on(this.p.keepTrips),
+            erase: now < this.eraseUntil ? 'Нажмите еще раз для очистки' : 'Очистить историю поездок',
             health: health.describe(this.healthPage,data,now,version),
             summary: this.summaryOpen ? this.model.trip.summary() : 'Сводка поездки в D' +
                 (data.ready ? '' : '    доступна в P'),
@@ -261,6 +310,17 @@ class Session {
         for (const k of Object.keys(titles)) {
             const cell = metrics.find(row => row[0] === k.toUpperCase());
             view[k] = titles[k] + '    ' + (!this.p[k] ? 'Выкл' : cell ? cell[1] : this.stopWatch ? 'нет данных' : 'Вкл');
+        }
+        if (this.summaryOpen && data.ready) {
+            const item = this.page < 0 ? tripNow : this.logs[this.page];
+            if (item && item.km > 0) {
+                const report = history.card(item,this.p.units);
+                view.status = report.detail;
+                view.park = report.peaks;
+                view.summary = report.line;
+                view.archive = this.logs.length ? (this.page < 0 ? 'Открыть историю' :
+                    'История    '+(this.page+1)+'/'+this.logs.length+'    Следующая поездка') : 'Закрыть сводку';
+            }
         }
         this.display(view);
     }
