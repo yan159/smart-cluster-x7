@@ -81,3 +81,34 @@ test('Background opacity leaves the digits clear. Minimal, M and Classic render 
     assert.notDeepEqual(full,frame('Minimal',100));
     assert.notDeepEqual(full,frame('BMW M',100));
 });
+
+test('M Sport has four separate corners with any scale, theme or manual placement',()=>{
+    const samples=[['BOOST','2.54bar',1],['POWER','1166PS',1],['TORQUE','1024Nm',1],['LONG','-1.50g',-1.5]];
+    const p=profile.normalize();
+    for (const size of [124,148,172]) for (const theme of ['Classic','BMW M','Minimal','M Sport']) {
+        for (const slot of [0,1,2,3,4,5,6]) {
+            p.sportLook=appearance.normalize({theme,size,positions:{LONG:slot,POWER:1,TORQUE:3}},true);
+            const cards=appearance.decorate(samples.map(row=>row.concat(['sport',true,'corners',{pro:true,peak:1.1}])),p,true);
+            const boxes=strip.layout(cards,'map');
+            assert.equal(boxes.length,4);
+            for (const a of boxes) {
+                assert.ok(a.x>=284 && a.x+a.w<=804 && a.y>=24 && a.y+a.h<=390);
+                assert.equal(strip.draw(a.items,a.iw,a.ih).length,a.iw*a.ih*4);
+                for (const b of boxes) if (a!==b)
+                    assert.ok(a.x+a.w<=b.x || b.x+b.w<=a.x || a.y+a.h<=b.y || b.y+b.h<=a.y);
+            }
+        }
+    }
+});
+
+test('Dynamics and Diesel glyphs render at their limits, sign moves the G scale across zero',()=>{
+    const p=profile.normalize({sportLook:{theme:'M Sport'}});
+    function draw(key,value,level) {
+        return strip.draw(appearance.decorate([[key,value,level,'sport',false,'corners']],p,true),148,42);
+    }
+    for (const row of [['GEAR','8',null],['RPM','8000rpm',1.33],['LONG','-1.50g',-1.5]])
+        assert.equal(draw(...row).length,148*42*4);
+    const pixel=(v,x)=>draw('LONG',v.toFixed(2)+'g',v)[(34*148+x)*4];
+    assert.ok(pixel(-0.5,61)>pixel(0.5,61));
+    assert.ok(pixel(0.5,87)<pixel(-0.5,87));
+});

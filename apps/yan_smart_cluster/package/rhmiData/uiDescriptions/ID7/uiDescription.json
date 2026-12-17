@@ -61,7 +61,7 @@
           "rows": [
             {
               "Text": {
-                "value": "Загрузка Smart Cluster 1.6.0",
+                "value": "Загрузка Smart Cluster 1.7.0",
                 "type": "Text"
               }
             }
@@ -399,6 +399,50 @@
         },
         "28": {
           "type": "button",
+          "name": "sportView",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Вид Sport",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "29": {
+          "type": "label",
+          "name": "gPeaks",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 0,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Пики G в D",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "30": {
+          "type": "button",
           "name": "boost",
           "properties": {
             "Visible": {
@@ -419,7 +463,7 @@
             }
           ]
         },
-        "29": {
+        "31": {
           "type": "button",
           "name": "power",
           "properties": {
@@ -441,7 +485,7 @@
             }
           ]
         },
-        "30": {
+        "32": {
           "type": "button",
           "name": "torque",
           "properties": {
@@ -463,7 +507,7 @@
             }
           ]
         },
-        "31": {
+        "33": {
           "type": "button",
           "name": "graph",
           "properties": {
@@ -485,7 +529,7 @@
             }
           ]
         },
-        "32": {
+        "34": {
           "type": "label",
           "name": "peaks",
           "properties": {
@@ -507,7 +551,7 @@
             }
           ]
         },
-        "33": {
+        "35": {
           "type": "button",
           "name": "units",
           "properties": {
@@ -529,7 +573,7 @@
             }
           ]
         },
-        "34": {
+        "36": {
           "type": "button",
           "name": "night",
           "properties": {
@@ -551,7 +595,7 @@
             }
           ]
         },
-        "35": {
+        "37": {
           "type": "button",
           "name": "base",
           "properties": {
@@ -573,7 +617,161 @@
             }
           ]
         },
-        "36": {
+        "38": {
+          "type": "button",
+          "name": "dieselView",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Дизель",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "39": {
+          "type": "label",
+          "name": "engineInfo",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 0,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Двигатель",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "40": {
+          "type": "label",
+          "name": "motorTime",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 0,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Работа двигателя",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "41": {
+          "type": "label",
+          "name": "dpfInfo",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 0,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "DPF",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "42": {
+          "type": "label",
+          "name": "dpfDistance",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 0,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "От ручной отметки DPF",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "43": {
+          "type": "button",
+          "name": "dpfSet",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Поставить отметку DPF",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "44": {
+          "type": "button",
+          "name": "dpfClear",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Удалить отметку DPF",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "45": {
           "type": "button",
           "name": "city",
           "properties": {
@@ -595,7 +793,7 @@
             }
           ]
         },
-        "37": {
+        "46": {
           "type": "button",
           "name": "cityCounter",
           "properties": {
@@ -617,7 +815,7 @@
             }
           ]
         },
-        "38": {
+        "47": {
           "type": "button",
           "name": "speedSource",
           "properties": {
@@ -639,7 +837,7 @@
             }
           ]
         },
-        "39": {
+        "48": {
           "type": "button",
           "name": "avg",
           "properties": {
@@ -661,7 +859,7 @@
             }
           ]
         },
-        "40": {
+        "49": {
           "type": "button",
           "name": "fuel",
           "properties": {
@@ -683,7 +881,7 @@
             }
           ]
         },
-        "41": {
+        "50": {
           "type": "button",
           "name": "highway",
           "properties": {
@@ -705,7 +903,7 @@
             }
           ]
         },
-        "42": {
+        "51": {
           "type": "button",
           "name": "highwayFuel",
           "properties": {
@@ -727,7 +925,7 @@
             }
           ]
         },
-        "43": {
+        "52": {
           "type": "button",
           "name": "range",
           "properties": {
@@ -749,7 +947,7 @@
             }
           ]
         },
-        "44": {
+        "53": {
           "type": "button",
           "name": "tank",
           "properties": {
@@ -771,7 +969,7 @@
             }
           ]
         },
-        "45": {
+        "54": {
           "type": "button",
           "name": "switching",
           "properties": {
@@ -793,7 +991,7 @@
             }
           ]
         },
-        "46": {
+        "55": {
           "type": "button",
           "name": "endurance",
           "properties": {
@@ -815,7 +1013,7 @@
             }
           ]
         },
-        "47": {
+        "56": {
           "type": "button",
           "name": "rest",
           "properties": {
@@ -837,7 +1035,7 @@
             }
           ]
         },
-        "48": {
+        "57": {
           "type": "label",
           "name": "driving",
           "properties": {
@@ -859,7 +1057,7 @@
             }
           ]
         },
-        "49": {
+        "58": {
           "type": "button",
           "name": "editLook",
           "properties": {
@@ -881,7 +1079,7 @@
             }
           ]
         },
-        "50": {
+        "59": {
           "type": "button",
           "name": "theme",
           "properties": {
@@ -903,7 +1101,7 @@
             }
           ]
         },
-        "51": {
+        "60": {
           "type": "button",
           "name": "size",
           "properties": {
@@ -925,7 +1123,7 @@
             }
           ]
         },
-        "52": {
+        "61": {
           "type": "button",
           "name": "opacity",
           "properties": {
@@ -947,7 +1145,7 @@
             }
           ]
         },
-        "53": {
+        "62": {
           "type": "button",
           "name": "widget",
           "properties": {
@@ -969,7 +1167,7 @@
             }
           ]
         },
-        "54": {
+        "63": {
           "type": "button",
           "name": "position",
           "properties": {
@@ -991,7 +1189,7 @@
             }
           ]
         },
-        "55": {
+        "64": {
           "type": "button",
           "name": "resetLook",
           "properties": {
@@ -1013,7 +1211,7 @@
             }
           ]
         },
-        "56": {
+        "65": {
           "type": "button",
           "name": "keepTrips",
           "properties": {
@@ -1035,7 +1233,7 @@
             }
           ]
         },
-        "57": {
+        "66": {
           "type": "button",
           "name": "erase",
           "properties": {
@@ -1057,7 +1255,7 @@
             }
           ]
         },
-        "58": {
+        "67": {
           "type": "label",
           "name": "saved",
           "properties": {
@@ -1079,7 +1277,7 @@
             }
           ]
         },
-        "59": {
+        "68": {
           "type": "button",
           "name": "reset",
           "properties": {

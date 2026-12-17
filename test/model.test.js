@@ -839,3 +839,134 @@ test('Tank widget is optional, independently positioned, parked to edit, and sha
     assert.deepEqual(h.read('map').map(x=>x[1]),['8.5L/100','512km']);
     assert.equal(h.watches,1);
 });
+
+test('Sport Pro adds signed acceleration and peak markers only after warm-up in D', t => {
+    const h=rig(t);
+    h.s.press('sportView');
+    h.s.press('editLook');
+    h.s.press('theme');
+    h.s.press('theme');
+    assert.match(h.view.theme,/M Sport/);
+    h.temps(50,62);
+    sportInputs(h);
+    h.drive('D',20);
+    h.wait(500);
+    h.drive('D',26);
+    assert.equal(h.read('map')[0][0],'OIL');
+    h.drive('P',0);
+    h.s.press('temperatures');
+    h.s.press('temperatures');
+    h.drive('D',20);
+    sportInputs(h);
+    assert.equal(h.read('map').length,3);
+    h.wait(500);
+    h.drive('D',26);
+    const rows=h.read('map');
+    assert.deepEqual(rows.map(x=>x[0]),['BOOST','POWER','TORQUE','LONG']);
+    assert.equal(rows[3][1],'0.34g');
+    assert.equal(rows[3][7].theme,'M Sport');
+    assert.ok(rows[0][6].peak>0.48);
+    assert.equal(rows[1][6].graph.length,30);
+    h.wait(800);
+    h.drive('D',18);
+    assert.equal(h.read('map')[3][1],'-0.28g');
+    h.s.press('sportView');
+    assert.equal(h.s.p.sportView,'pro');
+    h.drive('P',0);
+    h.wait(200);
+    assert.match(h.view.gPeaks,/0.34.*0.28/);
+    h.drive('R',0);
+    assert.deepEqual(h.read('map'),[]);
+});
+
+test('Dynamics uses valid RPM and actual gear, rejects gaps, huge jumps and stale G', t=>{
+    const h=rig(t);
+    h.s.press('sportView');
+    h.s.press('sportView');
+    h.drive('D',20);
+    sportInputs(h);
+    h.add('statusGearboxDrive',{statusActualStageDrive:4,statusActualGearDrive:'G4'});
+    assert.deepEqual(h.read('map').map(x=>x[1]),['3000rpm','4']);
+    h.wait(500); h.drive('D',200);
+    assert.deepEqual(h.read('map').map(x=>x[0]),['RPM']);
+    h.wait(500); h.drive('D',195);
+    assert.equal(h.read('map')[1][1],'-0.28g');
+    h.wait(1201);
+    assert.deepEqual(h.read('map').map(x=>x[0]),['RPM']);
+    h.drive('D',50);
+    h.add('DataPowerTrain2',{statusGearSelectionDrive:'_6'});
+    assert.deepEqual(h.read('map').map(x=>x[1]),['3000rpm','6']);
+    h.add('statusEngineSpeed2',{actualValueRPMEngineCrankshaft:65535});
+    assert.deepEqual(h.read('map').map(x=>x[1]),['6']);
+    h.add('statusGearboxDrive',{statusActualStageDrive:'R'});
+    assert.deepEqual(h.read('map'),[]);
+});
+
+test('Diesel monitor follows selected view, priority, disabled values and freshness', t=>{
+    const h=rig(t);
+    for (let i=0;i<4;i++) h.s.press('base');
+    assert.match(h.view.base,/Дизель/);
+    h.temps(92,91);
+    sportInputs(h);
+    assert.deepEqual(h.read('map').map(x=>x[1]),['3000rpm','92°C','91°C']);
+    h.s.press('dieselView');
+    assert.deepEqual(h.read('map').map(x=>x[1]),['1.24bar','3000rpm','92°C']);
+    h.s.press('boost');
+    assert.deepEqual(h.read('map').map(x=>x[0]),['RPM','OIL']);
+    h.drive('D',35);
+    assert.deepEqual(h.read('map').map(x=>x[0]),['POWER','TORQUE']);
+    h.drive('P',0);
+    h.s.press('dieselView');
+    h.s.press('tank');
+    h.add('statusRangeTankStatus',{range:519,fluidLevelFuelTank:50});
+    h.add('statusBordcomputerAverage',{consumptionAverage1BC1:89,statusUnitOfMeasurementConsumptionBC:1});
+    h.wait(200);
+    assert.deepEqual(h.read('map').map(x=>x[1]),['8.9L/100','50L','519km']);
+    h.wait(2300); h.drive('P',0);
+    assert.deepEqual(h.read('map'),[]);
+    assert.match(h.view.dpfInfo,/недоступны/);
+});
+
+test('Manual DPF bookmark requires two parked presses and a fresh odometer, never infers regeneration',t=>{
+    const h=rig(t);
+    const odo = n => h.add('statusRangeTankStatus',{mileageKilometre:n});
+    h.s.press('dpfSet'); h.s.press('dpfSet');
+    assert.equal(h.s.p.dpfMark,null);
+    odo(98000); h.s.press('dpfSet');
+    assert.match(h.view.dpfSet,/Подтвердить/);
+    h.drive('D',0); h.drive('P',0); h.s.press('dpfSet');
+    assert.equal(h.s.p.dpfMark,null);
+    h.s.press('dpfSet');
+    assert.equal(profile.normalize(h.s.p).dpfMark,98000);
+    odo(98132); h.wait(250);
+    assert.match(h.view.dpfDistance,/132 км/);
+    odo(97000); h.wait(250);
+    assert.match(h.view.dpfDistance,/нет данных/);
+    h.s.press('dpfClear'); h.wait(5500); h.drive('P',0);
+    h.s.press('dpfClear');
+    assert.equal(h.s.p.dpfMark,98000);
+    h.s.press('dpfClear');
+    assert.equal(h.s.p.dpfMark,null);
+    assert.match(h.view.dpfInfo,/недоступны/);
+});
+
+test('Diesel runtime integrates observed RPM intervals only and stops with the master', t=>{
+    const h=rig(t);
+    const sample = (speed,rpm) => {
+        h.drive(speed?'D':'P',speed);
+        h.add('statusEngineSpeed2',{actualValueRPMEngineCrankshaft:rpm*4});
+    };
+    sample(0,800);
+    for (let i=0;i<61;i++) {h.wait(1000); sample(0,800);}
+    assert.equal(h.s.model.engineTime,61000);
+    assert.equal(h.s.model.standingTime,61000);
+    h.wait(1000); sample(15,1250);
+    assert.equal(h.s.model.engineTime,62000);
+    assert.equal(h.s.model.standingTime,61000);
+    h.wait(3000); sample(0,150);
+    assert.equal(h.s.model.engineTime,62000);
+    h.wait(300);
+    assert.match(h.view.motorTime,/1 мин.*1 мин/);
+    h.s.press('master');
+    assert.equal(h.s.model.engineTime,0);
+});

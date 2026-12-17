@@ -13,6 +13,7 @@ class Trip {
         this.stopped = 0;
         this.reminderUntil = -1;
         this.km = 0;
+        this.clearAcceleration();
         this.previous = null;
         this.parked = false;
         this.partial = false;
@@ -21,22 +22,56 @@ class Trip {
         this.curve = [];
     }
 
+    clearAcceleration() {
+        this.acceleration = null;
+        this.window = [];
+    }
+
+    // Signed longitudinal acceleration estimated from speed, no lateral sensor.
+    sampleAcceleration(at,speed) {
+        const last = this.window[this.window.length-1];
+        if (last && last.at === at) {
+            // Gear may update before speed in the same millisecond at departure.
+            if (last.speed !== speed) {
+                last.speed = speed;
+                this.acceleration = null;
+            }
+            return;
+        }
+        if (last && (at < last.at || at-last.at > 1200)) this.clearAcceleration();
+        while (this.window.length && at-this.window[0].at > 1200) this.window.shift();
+        this.acceleration = null;
+        const first = this.window[0];
+        if (first && at-first.at >= 400) {
+            const g = (speed-first.speed)*1000/((at-first.at)*3.6*9.80665);
+            if (Math.abs(g) <= 1.5) {
+                this.acceleration = Math.round(g*100)/100;
+                this.peaks.accel = Math.max(this.peaks.accel || 0,this.acceleration);
+                this.peaks.brake = Math.max(this.peaks.brake || 0,-this.acceleration);
+            } else this.clearAcceleration();
+        }
+        if (!this.window.length || at-last.at >= 40) this.window.push({at,speed});
+    }
+
     update(data, rest) {
         const at = data.time.kmh, speed = data.kmh;
         if (data.ready) {
             this.parked = true;
             this.previous = null;
+            this.clearAcceleration();
             return;
         }
         if (data.gear !== 'D' || !Number.isFinite(at) || at < 0 ||
             !Number.isFinite(speed) || speed < 0 || speed > 330) {
             if (this.previous && !['R','N'].includes(data.gear)) this.partial = true;
             this.previous = null;
+            this.clearAcceleration();
             return;
         }
         if (!this.previous && at < data.time.gear) return;
         if (this.parked) this.reset();
         if (this.departure === null) this.departure = at;
+        this.sampleAcceleration(at,speed);
         for (const key of ['power','torque','boost','oil']) {
             const value = data[key], time = data.time[key];
             if (Number.isFinite(value) && Number.isFinite(time) && time >= this.departure &&

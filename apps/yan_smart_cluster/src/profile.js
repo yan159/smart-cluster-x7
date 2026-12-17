@@ -7,8 +7,9 @@ const path = require('path');
 const limits = { oil: 80, coolant: 85, atf: 60 };
 const defaults = { keepTrips:false, replaceMap: false, city: false, highway: false, switching: false, avg: true, fuel: true, range: true, tank: false,
     enabled: false, sport: true, graph: true, endurance:true, boost: true, power: true, torque: true, night: true, oil: true, coolant: true, atf: true };
-const choices = { cityCounter: ['bc1','bc2'], highwayFuel: ['off','bc1','bc2'],
-    speedSource: ['bc','drive'], temperatures: ['always','warmup','off'], rest:['off','120','90','60'], base: ['map','city','highway','travel'], units: ['kW','PS'], layout: ['top','left','corners'] };
+const choices = { sportView:['standard','pro','dynamics'], dieselView:['engine','turbo','fuel'],
+    cityCounter: ['bc1','bc2'], highwayFuel: ['off','bc1','bc2'],
+    speedSource: ['bc','drive'], temperatures: ['always','warmup','off'], rest:['off','120','90','60'], base: ['map','city','highway','travel','diesel'], units: ['kW','PS'], layout: ['top','left','corners'] };
 
 function normalize(input) {
     const p = Object.assign({}, defaults);
@@ -24,6 +25,8 @@ function normalize(input) {
     for (const key of Object.keys(choices)) {
         p[key] = choices[key].includes(source[key]) ? source[key] : choices[key][0];
     }
+    p.dpfMark = Number.isInteger(source.dpfMark) && source.dpfMark > 0 && source.dpfMark < 16777215
+        ? source.dpfMark : null;
     p.comfortLook = appearance.normalize(source.comfortLook,false);
     p.sportLook = appearance.normalize(source.sportLook,true);
     // Older releases persisted the master only when automatic display was selected.
@@ -42,7 +45,7 @@ function next(p, key) {
     }
 }
 
-// The OAP working directory belongs to this app. No vehicle values are stored.
+// Only a confirmed manual DPF bookmark stores one odometer reading with the profile.
 function storage(folder) {
     const file = path.join(folder, 'x7-profile.json');
     return {

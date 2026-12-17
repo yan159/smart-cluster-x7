@@ -5,7 +5,8 @@ const builders = require('oap-sdk/src/someip/someipBuilders');
 const Session = require('./session.js');
 const { clock } = require('./signals.js');
 
-const keys = ['master', 'status', 'park', 'replaceMap', 'summary', 'archive', 'health', 'layout', 'temperatures', 'oil', 'coolant', 'atf', 'warmInfo', 'oilLimit', 'coolantLimit', 'atfLimit', 'sport', 'boost', 'power', 'torque', 'graph', 'peaks', 'units', 'night', 'base', 'city', 'cityCounter', 'speedSource', 'avg', 'fuel', 'highway', 'highwayFuel', 'range', 'tank', 'switching', 'endurance', 'rest', 'driving', 'editLook', 'theme', 'size', 'opacity', 'widget', 'position', 'resetLook', 'keepTrips', 'erase', 'saved', 'reset'];
+const labels = ['status', 'park', 'saved', 'warmInfo', 'peaks', 'driving', 'gPeaks', 'engineInfo', 'motorTime', 'dpfInfo', 'dpfDistance'];
+const keys = ['master', 'status', 'park', 'replaceMap', 'summary', 'archive', 'health', 'layout', 'temperatures', 'oil', 'coolant', 'atf', 'warmInfo', 'oilLimit', 'coolantLimit', 'atfLimit', 'sport', 'sportView', 'gPeaks', 'boost', 'power', 'torque', 'graph', 'peaks', 'units', 'night', 'base', 'dieselView', 'engineInfo', 'motorTime', 'dpfInfo', 'dpfDistance', 'dpfSet', 'dpfClear', 'city', 'cityCounter', 'speedSource', 'avg', 'fuel', 'highway', 'highwayFuel', 'range', 'tank', 'switching', 'endurance', 'rest', 'driving', 'editLook', 'theme', 'size', 'opacity', 'widget', 'position', 'resetLook', 'keepTrips', 'erase', 'saved', 'reset'];
 function yes(v) { return v === true || v === 1 || v === 'true' || v === '1'; }
 
 class SmartCluster extends OnlineApp {
@@ -64,7 +65,7 @@ class SmartCluster extends OnlineApp {
         keys.forEach(name => {
             const component = ui.getByName(name);
             this.cells[name] = component;
-            if (name === 'status' || name === 'park' || name === 'saved' || name === 'warmInfo' || name === 'peaks' || name === 'driving') return;
+            if (labels.includes(name)) return;
             component.on('action', () => this.pressX7(name));
             try {
                 const id = Number(component.getId());

@@ -7,7 +7,7 @@ const Model = require('./model.js');
 const health = require('./health.js');
 const history = require('./history.js');
 const appearance = require('./appearance.js');
-const version = '1.6.0';
+const version = '1.7.0';
 
 const labels = { oil: 'Масло двигателя', coolant: 'Антифриз', atf: 'Масло АКПП' };
 const on = flag => flag ? 'Вкл' : 'Выкл';
@@ -15,6 +15,7 @@ const on = flag => flag ? 'Вкл' : 'Выкл';
 class Session {
     constructor(builders, display, service) {
         this.reportUntil = 0;
+        this.pendingMark = null;
         this.editor = new appearance.Editor();
         this.builders = builders;
         this.display = display;
@@ -100,6 +101,7 @@ class Session {
 
     press(name) {
         this.reportUntil = 0;
+        if (!this.pendingMark || name !== this.pendingMark.action) this.pendingMark = null;
         if (name !== 'erase') this.eraseUntil = 0;
         if (name === 'master') {
             this.p.enabled = !this.stopWatch;
@@ -109,6 +111,16 @@ class Session {
         const data = this.values.read(this.service.now());
         if (!this.stopWatch || !data.ready || name === 'enabled') {
             return;
+        } else if (name === 'dpfSet' || name === 'dpfClear') {
+            const now = this.service.now();
+            const km = name === 'dpfSet' ? data.odometer : null;
+            if (name === 'dpfSet' ? !km : this.p.dpfMark === null) {
+                this.pendingMark = null;
+            } else if (this.pendingMark && this.pendingMark.km === km && now < this.pendingMark.until) {
+                this.p.dpfMark = km;
+                this.pendingMark = null;
+                this.save();
+            } else this.pendingMark = {action:name,km,until:now+5000};
         } else if (appearance.controls.includes(name)) {
             this.editor.press(this.p,name);
             if (name !== 'widget' && name !== 'editLook') this.save();
@@ -212,15 +224,15 @@ class Session {
         } catch (_) { fail('Нет связи с картой'); }
     }
 
-    sportLabel(data, metrics) {
+    sportLabel(data) {
         const title = 'Sport    ' + on(this.p.sport);
         if (!this.stopWatch || !this.p.sport) return title;
         if (!data.hasMode) return title + '    Нет сигнала режима';
         if (!data.sport) return title + '    Спортивный режим не выбран';
         if (this.model.temperatures(data,this.p,false).length) return title + '    Активен, идет прогрев';
         if (data.gear !== 'D') return title + '    Активен, показ только в D';
-        if (!this.p.torque && !this.p.boost && !this.p.power) return title + '    Показатели выключены';
-        if (!metrics.length) return title + '    Нет свежих показателей';
+        if (this.p.sportView === 'standard' && !this.p.torque && !this.p.boost && !this.p.power) return title + '    Показатели выключены';
+        if (!this.model.sportCards(data,this.p).length) return title + '    Нет свежих показателей';
         return title + '    Активен';
     }
 
@@ -228,6 +240,8 @@ class Session {
         const now = this.service.now(), data = this.values.read(now);
         this.model.update(data, this.p);
         const tripNow = this.model.trip;
+        if (!data.ready || (this.pendingMark && (now >= this.pendingMark.until ||
+            (this.pendingMark.action === 'dpfSet' && data.odometer !== this.pendingMark.km)))) this.pendingMark = null;
         if (data.ready && tripNow.km > 0 && !tripNow.recorded) {
             tripNow.recorded = true;
             this.reportUntil = now+12000;
@@ -260,7 +274,8 @@ class Session {
             else if (!data.ready && data.gear !== 'D') status = 'Показ при стоянке в P или в D';
             else if (!first) status = (now < this.retryAt && this.note) || 'Включено. Нет активных показателей';
             else if (this.shown) {
-                const scene = ({sport:'Sport',city:'Город',highway:'Трасса',travel:'Путешествие'})[first[3]] || 'Температуры';
+                const sportName = {standard:'Sport',pro:'Sport Pro',dynamics:'Динамика'}[this.p.sportView];
+                const scene = ({sport:sportName,city:'Город',highway:'Трасса',travel:'Путешествие',diesel:'Дизель'})[first[3]] || 'Температуры';
                 status = this.shown === 'replacement' ? 'Прогрев вместо карты BMW в P' :
                     this.shown === 'center' ? 'По центру    Температуры' : 'На карте    ' + scene;
             } else status = this.note || 'Ожидание карты';
@@ -268,7 +283,25 @@ class Session {
         if (this.saveFailed) status = 'Не удалось сохранить настройки';
         const city = this.model.counter(data,this.p.cityCounter);
         const highway = this.model.counter(data,this.p.highwayFuel);
+        const peakG = tripNow.peaks;
+        const mark = this.p.dpfMark;
+        const distance = !data.ready ? 'доступно в P' : mark === null ? 'нет отметки' :
+            !data.odometer || data.odometer < mark ? 'нет данных' : (data.odometer-mark)+' км';
+        const pending = this.pendingMark && this.pendingMark.action;
         const view = {
+            sportView:'Вид Sport    '+({standard:'Стандарт',pro:'Sport Pro',dynamics:'Динамика'})[this.p.sportView],
+            gPeaks:'Пики G в D    '+(!data.ready ? 'доступны в P' : peakG.accel === undefined ? 'нет данных' :
+                'разгон '+peakG.accel.toFixed(2)+'    торможение '+peakG.brake.toFixed(2)),
+            dieselView:'Дизельный монитор    '+({engine:'Обороты и температуры',turbo:'Турбина',fuel:'Топливо'})[this.p.dieselView],
+            engineInfo:'Двигатель    '+(data.rpm === null ? 'нет данных' : data.rpm+' об/мин')+
+                (data.gearNumber ? '    D'+data.gearNumber : ''),
+            motorTime:'Мотор    '+Math.floor(this.model.engineTime/60000)+' мин    На месте    '+
+                Math.floor(this.model.standingTime/60000)+' мин',
+            dpfInfo:'DPF    Сажа и регенерация недоступны',
+            dpfDistance:'От ручной отметки DPF    '+distance,
+            dpfSet: pending === 'dpfSet' ? 'Подтвердить отметку    '+data.odometer+' км' :
+                'Поставить отметку DPF    '+(!data.ready ? 'доступно в P' : data.odometer ? data.odometer+' км' : 'нет пробега'),
+            dpfClear: pending === 'dpfClear' ? 'Нажмите еще раз для удаления' : 'Удалить отметку DPF',
             master: this.stopWatch ? 'Выключить Smart Cluster' : 'Включить Smart Cluster',
             status,
             park: this.stopWatch ? 'Селектор ' + data.gear + '     Скорость ' + speed + ' км/ч' : 'Для запуска нажмите первую строку',
@@ -290,7 +323,7 @@ class Session {
             peaks: 'Пики в D    ' + (data.ready ? this.model.trip.peakLabel(this.p.units) : 'доступны в P'),
             units: 'Мощность    ' + (this.p.units === 'PS' ? 'л.с.' : 'кВт'),
             night: 'Затемнение ночью    ' + on(this.p.night),
-            base: 'Обычный вид    ' + ({map:'Карта',city:'Город',highway:'Трасса',travel:'Путешествие'})[this.p.base],
+            base: 'Обычный вид    ' + ({map:'Карта',city:'Город',highway:'Трасса',travel:'Путешествие',diesel:'Дизель'})[this.p.base],
             endurance: 'Время по запасу хода    ' + on(this.p.endurance),
             rest: 'Напомнить об отдыхе    ' + (this.p.rest === 'off' ? 'Выкл' : this.p.rest+' мин'),
             driving: 'В движении с перерыва    ' + this.model.trip.duration(this.model.trip.moving),
@@ -319,7 +352,7 @@ class Session {
                 trip.partial ? 'неполные данные' : avg === null ? 'нет данных' : avg+' км/ч');
         }
         const metrics = this.model.sport(data,this.p);
-        view.sport = this.sportLabel(data,metrics);
+        view.sport = this.sportLabel(data);
         const titles = {boost:'Наддув', power:'Мощность', torque:'Момент'};
         for (const k of Object.keys(titles)) {
             const cell = metrics.find(row => row[0] === k.toUpperCase());

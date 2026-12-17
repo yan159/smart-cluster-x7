@@ -15,7 +15,7 @@ session = app/'src/session.js'
 code, n = re.subn(r"const version = '[0-9.]+';",f"const version = '{version}';",session.read_text())
 assert n == 1
 session.write_text(code)
-description = 'Остаток топлива в литрах в городе и на трассе. Тест для iDrive 7.'
+description = 'M Sport, Sport Pro, продольное ускорение и дизельный монитор. Тест для iDrive 7.'
 rows = [
     ('master','Включить Smart Cluster'), ('status','Загрузка Smart Cluster ' + version),
     ('park','Подождите запуска меню'),
@@ -25,10 +25,12 @@ rows = [
     ('oil','Масло двигателя'), ('coolant','Антифриз'), ('atf','Масло АКПП'),
     ('warmInfo','Оценка прогрева'),
     ('oilLimit','Порог масла'), ('coolantLimit','Порог антифриза'), ('atfLimit','Порог АКПП'),
-    ('sport','Sport'), ('boost','Наддув'), ('power','Мощность'), ('torque','Момент'),
+    ('sport','Sport'), ('sportView','Вид Sport'), ('gPeaks','Пики G в D'), ('boost','Наддув'), ('power','Мощность'), ('torque','Момент'),
     ('graph','График мощности за 30 с'), ('peaks','Пики в D'),
     ('units','Единицы мощности'), ('night','Затемнение ночью'),
-    ('base','Обычный вид'), ('city','Город'), ('cityCounter','Счетчик города'), ('speedSource','Источник скорости'), ('avg','Средняя скорость'), ('fuel','Расход в городе'),
+    ('base','Обычный вид'), ('dieselView','Дизель'), ('engineInfo','Двигатель'), ('motorTime','Работа двигателя'),
+    ('dpfInfo','DPF'), ('dpfDistance','От ручной отметки DPF'), ('dpfSet','Поставить отметку DPF'), ('dpfClear','Удалить отметку DPF'),
+    ('city','Город'), ('cityCounter','Счетчик города'), ('speedSource','Источник скорости'), ('avg','Средняя скорость'), ('fuel','Расход в городе'),
     ('highway','Трасса'), ('highwayFuel','Расход на трассе'), ('range','Запас хода'), ('tank','В баке'), ('switching','Автопереход на трассу'),
     ('endurance','Время по запасу хода'), ('rest','Напомнить об отдыхе'), ('driving','В движении с перерыва'),
     ('editLook','Настроить профиль'), ('theme','Стиль'), ('size','Размер на карте'),
@@ -38,8 +40,11 @@ rows = [
 ]
 
 
+labels = ['status','park','saved','warmInfo','peaks','driving','gPeaks','engineInfo','motorTime','dpfInfo','dpfDistance']
 main = app/'src/main.js'
 code, count = re.subn(r'const keys = .*?;', 'const keys = '+repr([key for key, _ in rows])+';', main.read_text(), flags=re.S)
+assert count == 1
+code, count = re.subn(r'const labels = .*?;', 'const labels = '+repr(labels)+';',code)
 assert count == 1
 main.write_text(code)
 
@@ -75,7 +80,7 @@ doc = read(ui/'uiDescription.json')
 state = doc['containers']['1']
 state['components'] = {'10': state['components']['10']}
 for i,(name,label) in enumerate(rows,11):
-    kind = 'label' if name in ('status','park','saved','warmInfo','peaks','driving') else 'button'
+    kind = 'label' if name in labels else 'button'
     focus = 0 if kind=='label' else 3
     elem = ET.SubElement(group,'component',id=str(i),type=kind,widget='LT_'+kind.title()+'_1Row')
     ET.SubElement(elem,'property',id='2',value='1')

@@ -106,6 +106,21 @@ def icon(key):
         line((2,26),(24,26))
         for x in (8,13,18):
             line((x,8),(x-1,6),(x,3))
+    if key == 'RPM':
+        d.arc((3*S,3*S,27*S,27*S),140,398,255,round(2*S))
+        for degree in range(145,391,35):
+            t=math.radians(degree)
+            line(*[(15+r*math.cos(t),15+r*math.sin(t)) for r in (9,12)])
+        circle(15,15,2)
+        line((14,16),(21,9),width=2.2)
+    if key == 'GEAR':
+        line((6,5),(6,25),(13,25),(20,22),(23,17),(23,13),(20,8),(13,5),(6,5),width=2.7)
+    if key == 'LONG':
+        line((4,15),(26,15),width=2.2)
+        line((9,9),(3,15),(9,21))
+        line((21,9),(27,15),(21,21))
+        line((15,5),(15,10))
+        line((15,20),(15,25))
     if key == 'RANGE':
         line((3,27),(10,4))
         line((27,27),(20,4))
@@ -127,11 +142,22 @@ caption('break','BREAK',21)
 caption('warmDone','WARM',21)
 caption('minutes','min',16)
 caption('about','~',18)
+def wedge(key,w,h):
+    img=Image.new('L',(w*S,h*S))
+    d=ImageDraw.Draw(img)
+    for inset,c in [(0,255),(1,190)]:
+        pts=[(9,0),(w-3,0),(w,3),(w,h-12),(w-8,h),(3,h),(0,h-3),(0,12)]
+        d.polygon([((x+inset if x<w/2 else x-inset)*S,(y+inset if y<h/2 else y-inset)*S) for x,y in pts],c)
+    save(key,img)
+
+
+wedge('mCard',144,40)
+wedge('mBig',190,118)
 card('card',144,40)
 card('big',190,118)
-for key in ['OIL','H2O','ATF','POWER','TORQUE','BOOST','SPEED','FUEL','RANGE','TANK','DIST','TIME','ENDURANCE','REST']:
+for key in ['OIL','H2O','ATF','POWER','TORQUE','BOOST','SPEED','FUEL','RANGE','TANK','DIST','TIME','ENDURANCE','REST','RPM','GEAR','LONG']:
     icon(key)
-for size, chars in [(54,'0123456789-'), (26,'°C'), (29, '0123456789-.:'), (18,'°CkWPSNmbar/hLl0123456789')]:
+for size, chars in [(54,'0123456789-'), (26,'°C'), (29, '0123456789-.:'), (18,'°CkWPSNmbar/hLlpg0123456789')]:
     font=ImageFont.truetype(sys.argv[1], size*S)
     for char in dict.fromkeys(chars):
         w=math.ceil(font.getlength(char)/S)

@@ -80,9 +80,9 @@
         <property id="2" value="1"/>
         <property id="3" value="3"/>
       </component>
-      <component id="29" type="button" widget="LT_Button_1Row">
+      <component id="29" type="label" widget="LT_Label_1Row">
         <property id="2" value="1"/>
-        <property id="3" value="3"/>
+        <property id="3" value="0"/>
       </component>
       <component id="30" type="button" widget="LT_Button_1Row">
         <property id="2" value="1"/>
@@ -92,17 +92,17 @@
         <property id="2" value="1"/>
         <property id="3" value="3"/>
       </component>
-      <component id="32" type="label" widget="LT_Label_1Row">
+      <component id="32" type="button" widget="LT_Button_1Row">
         <property id="2" value="1"/>
-        <property id="3" value="0"/>
+        <property id="3" value="3"/>
       </component>
       <component id="33" type="button" widget="LT_Button_1Row">
         <property id="2" value="1"/>
         <property id="3" value="3"/>
       </component>
-      <component id="34" type="button" widget="LT_Button_1Row">
+      <component id="34" type="label" widget="LT_Label_1Row">
         <property id="2" value="1"/>
-        <property id="3" value="3"/>
+        <property id="3" value="0"/>
       </component>
       <component id="35" type="button" widget="LT_Button_1Row">
         <property id="2" value="1"/>
@@ -120,21 +120,21 @@
         <property id="2" value="1"/>
         <property id="3" value="3"/>
       </component>
-      <component id="39" type="button" widget="LT_Button_1Row">
+      <component id="39" type="label" widget="LT_Label_1Row">
         <property id="2" value="1"/>
-        <property id="3" value="3"/>
+        <property id="3" value="0"/>
       </component>
-      <component id="40" type="button" widget="LT_Button_1Row">
+      <component id="40" type="label" widget="LT_Label_1Row">
         <property id="2" value="1"/>
-        <property id="3" value="3"/>
+        <property id="3" value="0"/>
       </component>
-      <component id="41" type="button" widget="LT_Button_1Row">
+      <component id="41" type="label" widget="LT_Label_1Row">
         <property id="2" value="1"/>
-        <property id="3" value="3"/>
+        <property id="3" value="0"/>
       </component>
-      <component id="42" type="button" widget="LT_Button_1Row">
+      <component id="42" type="label" widget="LT_Label_1Row">
         <property id="2" value="1"/>
-        <property id="3" value="3"/>
+        <property id="3" value="0"/>
       </component>
       <component id="43" type="button" widget="LT_Button_1Row">
         <property id="2" value="1"/>
@@ -156,9 +156,9 @@
         <property id="2" value="1"/>
         <property id="3" value="3"/>
       </component>
-      <component id="48" type="label" widget="LT_Label_1Row">
+      <component id="48" type="button" widget="LT_Button_1Row">
         <property id="2" value="1"/>
-        <property id="3" value="0"/>
+        <property id="3" value="3"/>
       </component>
       <component id="49" type="button" widget="LT_Button_1Row">
         <property id="2" value="1"/>
@@ -192,15 +192,51 @@
         <property id="2" value="1"/>
         <property id="3" value="3"/>
       </component>
-      <component id="57" type="button" widget="LT_Button_1Row">
-        <property id="2" value="1"/>
-        <property id="3" value="3"/>
-      </component>
-      <component id="58" type="label" widget="LT_Label_1Row">
+      <component id="57" type="label" widget="LT_Label_1Row">
         <property id="2" value="1"/>
         <property id="3" value="0"/>
       </component>
+      <component id="58" type="button" widget="LT_Button_1Row">
+        <property id="2" value="1"/>
+        <property id="3" value="3"/>
+      </component>
       <component id="59" type="button" widget="LT_Button_1Row">
+        <property id="2" value="1"/>
+        <property id="3" value="3"/>
+      </component>
+      <component id="60" type="button" widget="LT_Button_1Row">
+        <property id="2" value="1"/>
+        <property id="3" value="3"/>
+      </component>
+      <component id="61" type="button" widget="LT_Button_1Row">
+        <property id="2" value="1"/>
+        <property id="3" value="3"/>
+      </component>
+      <component id="62" type="button" widget="LT_Button_1Row">
+        <property id="2" value="1"/>
+        <property id="3" value="3"/>
+      </component>
+      <component id="63" type="button" widget="LT_Button_1Row">
+        <property id="2" value="1"/>
+        <property id="3" value="3"/>
+      </component>
+      <component id="64" type="button" widget="LT_Button_1Row">
+        <property id="2" value="1"/>
+        <property id="3" value="3"/>
+      </component>
+      <component id="65" type="button" widget="LT_Button_1Row">
+        <property id="2" value="1"/>
+        <property id="3" value="3"/>
+      </component>
+      <component id="66" type="button" widget="LT_Button_1Row">
+        <property id="2" value="1"/>
+        <property id="3" value="3"/>
+      </component>
+      <component id="67" type="label" widget="LT_Label_1Row">
+        <property id="2" value="1"/>
+        <property id="3" value="0"/>
+      </component>
+      <component id="68" type="button" widget="LT_Button_1Row">
         <property id="2" value="1"/>
         <property id="3" value="3"/>
       </component>

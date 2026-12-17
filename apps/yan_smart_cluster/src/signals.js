@@ -64,6 +64,14 @@ class Readings {
         }
         const gear = values[0] && values.every(v => v === values[0]) ? values[0] : '?';
         const park = gear === 'P';
+        const actual = stage && stage.statusActualGearDrive;
+        const selected = selection && selection.statusGearSelectionDrive;
+        const current = Number.isInteger(actual) ? actual-2 :
+            typeof actual === 'string' && /^G[1-8]$/.test(actual) ? Number(actual[1]) : null;
+        const fallback = Number.isInteger(selected) ? selected-4 :
+            typeof selected === 'string' && /^_[1-8]$/.test(selected) ? Number(selected[1]) : null;
+        const number = current >= 1 && current <= 8 ? current : fallback;
+        const gearNumber = gear === 'D' && number >= 1 && number <= 8 ? number : null;
         const temp = get('statusEngineTemperature') || {};
         const box = get('basicDataSet') || {};
         const kmh = Number.isInteger(speed) && speed >= 0 && speed < 65535 ? speed / 64 : null;
@@ -87,6 +95,7 @@ class Readings {
         const tr = raw('statusActualValueTorque2','actualValueTorqueCrankshaft',4095);
         const torque = tr === null || tr < 2047 ? null : (tr - 2047) / 2;
         const rpm = raw('statusEngineSpeed2','actualValueRPMEngineCrankshaft',65535);
+        const engineRpm = rpm !== null && rpm <= 32000 ? Math.round(rpm/4) : null;
         const skew = Math.abs(at('statusEngineSpeed2')-at('statusActualValueTorque2'));
         const power = torque === null || !rpm || rpm > 32000 || skew > 800 ? null : torque * rpm / 4 / 9549.297;
         const trip = get('statusBordcomputerAverage') || {};
@@ -100,6 +109,7 @@ class Readings {
         const litresPer100 = n => n !== null && [1,'VERBRAUCH_IN_L_S_100KM'].includes(fuelUnit) ? n/10 : null;
         const avg = kmhAverage(tripSpeed), avg2 = kmhAverage(speed2);
         const fuel = litresPer100(tripFuel), fuel2 = litresPer100(fuelRaw2);
+        const odometer = raw('statusRangeTankStatus','mileageKilometre',16777215);
         const range = raw('statusRangeTankStatus','range',4095);
         // Same KombiIF notification as range. Do not infer litres from the range estimate.
         // The M50d has a nominal 80 L tank. Allow headroom but reject impossible values.
@@ -111,12 +121,14 @@ class Readings {
                 night: at('statusDayNightChangeOver'), gear: Math.max(at('DataPowerTrain2'),at('statusGearboxDrive')),
                 kmh: at('statusCarSpeed2'), range: at('statusRangeTankStatus'),
                 trip: at('statusBordcomputerAverage'), mode: at('statusFESVehicleDynamicSwitchHMI'),
+                rpm:at('statusEngineSpeed2'),
+                gearNumber:at(current >= 1 && current <= 8 ? 'statusGearboxDrive' : 'DataPowerTrain2'),
                 torque: at('statusActualValueTorque2'),
                 power: Math.min(at('statusActualValueTorque2'),at('statusEngineSpeed2')),
                 boost: Math.min(at('statusSwitchDriveDynamicSport2'),at('statusNewCurrentUnitsStatusExt')) },
             sport, hasMode, hasLight, power, torque, boost, night, avg, avg2, fuel, fuel2, range, tank,
             ready: park && kmh === 0,
-            gear,
+            gear, gearNumber, rpm:engineRpm, odometer, now,
             kmh,
             oil: temperature(temp.temperatureEngineOilDrive),
             coolant: temperature(temp.temperatureEngineDrive),

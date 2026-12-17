@@ -16,12 +16,13 @@ function demo(values,style,layout,theme,size,opacity,positions) {
 const temperatures=[['OIL','60°C',.75],['H2O','61°C',.72],['ATF','41°C',.68]];
 const graph=[2,2,2,3,4,5,5,4,3,3,1,2,3,4,6,7,6,5,4,2,2,2,3,4,6,7,8,6,6,5].map(i=>i/8);
 const views = [
- demo([['OIL','60°C',.75,{eta:5}],['H2O','61°C',.72,{eta:4}]],'warm','center','Classic'),
- demo(temperatures,'warm','corners','Classic'),
- demo([['BOOST','1.22bar',.48],['POWER','185kW',.63,{graph}],['TORQUE','540Nm',.71]],'sport','corners','BMW M',172),
- demo([['DIST','124km'],['TIME','1:42'],['ENDURANCE','5:24']],'travel','top','Classic'),
- demo([['SPEED','42km/h'],['FUEL','10.4L/100']],'city','top','Minimal',124,80,{SPEED:1,FUEL:3}),
- demo([['FUEL','8.5L/100'],['RANGE','512km'],['TANK','47L']],'highway','top','BMW M',148,100,{RANGE:5,FUEL:1,TANK:3})
+ demo([['OIL','60°C',.75,{eta:5}],['H2O','61°C',.72,{eta:4}]],'warm','center','M Sport'),
+ demo(temperatures,'warm','corners','M Sport'),
+ demo([['BOOST','1.22bar',.48,{pro:true,peak:.81}],['POWER','185kW',.63,{graph,pro:true,peak:.93}],
+       ['TORQUE','540Nm',.71,{pro:true,peak:.94}],['LONG','0.38g',.38]],'sport','corners','M Sport',172),
+ demo([['RPM','2850rpm',.475],['GEAR','4',null],['LONG','-0.24g',-.24]],'sport','corners','M Sport',172),
+ demo([['BOOST','1.08bar',.425],['RPM','2410rpm',.402],['OIL','92°C',1.15]],'diesel','corners','M Sport',172),
+ demo([['FUEL','8.5L/100',null],['TANK','47L',null],['RANGE','512km',null]],'diesel','corners','Classic',172,100,{RANGE:5,FUEL:1,TANK:3})
 ];
 console.log(JSON.stringify(views));
 """
@@ -49,15 +50,15 @@ map=map.resize((1088,480),Image.Resampling.LANCZOS)
 im=Image.new('RGB',(1296,1518),'#0a131e')
 d=ImageDraw.Draw(im)
 d.text((38,29),'Smart Cluster X7',font=font(38,True),fill='#f3f9ff')
-d.text((1258,43),'iDrive 7    /    1.6.0',anchor='ra',font=font(19),fill='#88cdea')
+d.text((1258,43),'iDrive 7    /    1.7.0',anchor='ra',font=font(19),fill='#88cdea')
 for i,view in enumerate(views):
  layer=map.copy() if i else Image.new('RGBA',(1088,480),'#111d2a')
  for x,y,w,h,iw,ih,content in view:
   layer.alpha_composite(Image.frombytes('RGBA',(iw,ih),base64.b64decode(content)).resize((w,h),Image.Resampling.LANCZOS),(x,y))
  layer=layer.crop((244,36,844,444) if not i else (244,0,844,408))
  x=38+(i%2)*620;y=135+(i//2)*462
- d.text((x,y-32),'0'+str(i+1),font=font(18,True),fill='#65caff' if i!=2 else '#ff867b')
- d.text((x+38,y-34),['Прогрев в P  ·  прогноз','Waze  ·  Classic','Sport Pro  ·  BMW M','Путешествие  ·  Classic','Город  ·  Minimal','Трасса  ·  свои позиции'][i],font=font(20,True),fill='#d7e6f5')
+ d.text((x,y-32),'0'+str(i+1),font=font(18,True),fill='#65caff' if i not in (2,3) else '#ff867b')
+ d.text((x+38,y-34),['Прогрев в P  ·  M Sport','Waze  ·  M Sport','Sport Pro  ·  разгон','Динамика  ·  торможение','Дизель  ·  турбина','Дизель  ·  топливо'][i],font=font(20,True),fill='#d7e6f5')
  mask=Image.new('L',layer.size,0)
  ImageDraw.Draw(mask).rounded_rectangle((0,0,599,407),radius=18,fill=255)
  im.paste(layer,(x,y),mask)

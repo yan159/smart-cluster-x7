@@ -11,15 +11,41 @@ class Model {
         this.finished = null;
         this.observed = new Set();
         this.trip = new Trip();
+        this.engineTime = 0;
+        this.standingTime = 0;
+        this.motorSample = null;
         this.since = -1;
         this.road = false;
         this.speedSince = null;
         this.lastSpeed = null;
     }
 
+    // Session counters use observed RPM intervals only, including a warm-up in P.
+    updateMotor(data) {
+        const at = data.time.rpm;
+        if (!Number.isFinite(at) || !Number.isFinite(data.rpm) || data.rpm < 450) {
+            this.motorSample = null;
+            return;
+        }
+        const standing = data.kmh === 0 && Math.abs(data.time.kmh-at) <= 1000;
+        const last = this.motorSample;
+        if (last && at === last.at) {
+            if (!standing) last.standing = false;
+            return;
+        }
+        if (last && at > last.at && at-last.at < 2500) {
+            this.engineTime += at-last.at;
+            if (last.standing && standing) this.standingTime += at-last.at;
+        }
+        this.motorSample = {at,standing};
+    }
+
     // Time above threshold advances only with new samples, never on a UI tick.
     update(data, p) {
-        if (p.enabled) this.trip.update(data,p.rest);
+        if (p.enabled) {
+            this.trip.update(data,p.rest);
+            this.updateMotor(data);
+        }
         this.updateRoad(data,p);
         for (const key of this.observed) {
             if (!p[key] || p.temperatures === 'off' || this.warm[key].limit !== p[key+'Limit']) {
@@ -107,8 +133,34 @@ class Model {
         return { avg:null, fuel:null, name:'Выкл' };
     }
 
+    diesel(data,p) {
+        const rows = [];
+        const add = (key,text,level,time) => {
+            if (time >= this.since) rows.push([key,text,level,'diesel',p.night && data.night,'corners']);
+        };
+        if (p.dieselView === 'fuel') {
+            const fuel = this.counter(data,p.cityCounter).fuel;
+            if (p.fuel && Number.isFinite(fuel)) add('FUEL',fuel.toFixed(1)+'L/100',null,data.time.trip);
+            if (p.tank && Number.isFinite(data.tank)) add('TANK',data.tank+'L',null,data.time.range);
+            if (p.range && Number.isFinite(data.range)) add('RANGE',data.range+'km',null,data.time.range);
+        } else {
+            if (p.dieselView === 'turbo' && p.boost && Number.isFinite(data.boost)) {
+                add('BOOST',data.boost.toFixed(2)+'bar',data.boost/2.54,data.time.boost);
+            }
+            if (Number.isFinite(data.rpm)) add('RPM',data.rpm+'rpm',data.rpm/6000,data.time.rpm);
+            if (p.temperatures !== 'off' && p.oil && Number.isFinite(data.oil)) {
+                add('OIL',data.oil+'°C',data.oil/p.oilLimit,data.time.oil);
+            }
+            if (p.dieselView === 'engine' && p.temperatures !== 'off' && p.coolant && Number.isFinite(data.coolant)) {
+                add('H2O',data.coolant+'°C',data.coolant/p.coolantLimit,data.time.coolant);
+            }
+        }
+        return rows;
+    }
+
     normal(data,p) {
         const mode = this.road ? 'highway' : p.base;
+        if (mode === 'diesel') return this.diesel(data,p);
         const items = [];
         const push = (key, text) => items.push([key,text,1,mode,p.night && data.night,'top']);
         const fuel = source => {
@@ -172,6 +224,31 @@ class Model {
         return items;
     }
 
+    sportCards(data,p) {
+        const standard = this.sport(data,p);
+        if (p.sportView === 'standard' || !p.sportView) return standard;
+        const rows = [];
+        const add = (key,label,scale) => rows.push([key,label,scale,'sport',p.night && data.night,'corners']);
+        if (p.sportView === 'dynamics') {
+            if (Number.isFinite(data.rpm) && data.time.rpm >= this.since) add('RPM',data.rpm+'rpm',data.rpm/6000);
+            if (data.gearNumber && data.time.gearNumber >= this.since) add('GEAR',String(data.gearNumber),null);
+        } else {
+            for (const item of standard) {
+                const key = item[0].toLowerCase();
+                const peak = this.trip.peaks[key];
+                item[6] = Object.assign({},item[6],{pro:true});
+                if (Number.isFinite(peak)) item[6].peak = peak/({boost:2.54,power:294,torque:760})[key];
+                rows.push(item);
+            }
+        }
+        if (Number.isFinite(this.trip.acceleration) && data.time.kmh >= this.since &&
+            (!Number.isFinite(data.now) || data.now-data.time.kmh <= 1200)) {
+            const g = this.trip.acceleration;
+            add('LONG',g.toFixed(2)+'g',g);
+        }
+        return rows;
+    }
+
     auto(data, p) {
         if (!p.enabled || (!data.ready && !(data.gear === 'D' && Number.isFinite(data.kmh)))) return [];
         if (p.rest && p.rest !== 'off' && data.gear === 'D' && data.kmh > 0 &&
@@ -183,7 +260,7 @@ class Model {
         const temps = always ? this.temperatures(data,p,true) : heating;
         if (heating.length) return temps;
         if (!data.ready && p.sport && data.sport && data.time.mode >= this.since) {
-            const sport = this.sport(data,p);
+            const sport = this.sportCards(data,p);
             if (sport.length) return sport;
         }
         const normal = this.normal(data,p);

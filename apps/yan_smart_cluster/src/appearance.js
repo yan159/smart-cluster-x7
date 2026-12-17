@@ -3,14 +3,15 @@
 const fields = {
     OIL:'Масло', H2O:'Антифриз', ATF:'АКПП', BOOST:'Наддув', POWER:'Мощность', TORQUE:'Момент',
     SPEED:'Средняя скорость', FUEL:'Расход', RANGE:'Запас хода', TANK:'В баке', DIST:'Расстояние',
+    RPM:'Обороты', GEAR:'Передача', LONG:'Продольное ускорение',
     TIME:'Время в D', ENDURANCE:'Время по топливу'
 };
-const groups = [['OIL','H2O','ATF'],['BOOST','POWER','TORQUE'],['SPEED','FUEL','RANGE','TANK'],['DIST','TIME','ENDURANCE']];
+const groups = [['OIL','H2O','ATF'],['BOOST','POWER','TORQUE','LONG','RPM','GEAR'],['SPEED','FUEL','RANGE','TANK'],['DIST','TIME','ENDURANCE']];
 const controls = ['editLook','theme','size','opacity','widget','position','resetLook'];
 const widgetKeys = Object.keys(fields);
 const slots = ['Авто','Вверху слева','Вверху по центру','Вверху справа','Внизу слева','Внизу справа','Слева'];
 const sizes = [148,172,124];
-const themes = ['Classic','BMW M','Minimal'];
+const themes = ['Classic','BMW M','Minimal','M Sport'];
 const opacity = [100,80,60];
 
 function normalize(input, sport) {
