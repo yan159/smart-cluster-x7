@@ -115,9 +115,20 @@ function closeProxy(p) {
     Promise.resolve().then(() => p.shutdown()).catch(() => {});
 }
 
-function watch(builders, receive) {
+function watch(builders, receive, initialDelay) {
     let closed = false;
-    const proxies = [];
+    const proxies = new Set();
+    const retries = new Set();
+    // Autostart can precede the providers. Retry only the failed operation.
+    function retry(task, attempt) {
+        if (closed) return;
+        const delay = Math.min(60000, (initialDelay || 2000) * Math.pow(2,Math.min(5,attempt)));
+        const handle = setTimeout(() => {
+            retries.delete(handle);
+            if (!closed) task(attempt+1);
+        },delay);
+        retries.add(handle);
+    }
     const timers = [];
     const unsubscribe = [];
     function observe(field, name) {
@@ -129,12 +140,16 @@ function watch(builders, receive) {
             lastEvent = clock();
             receive(name, data, lastEvent);
         }
-        Promise.resolve().then(() => field.subscribe(update)).then(id => {
-            if (typeof field.unsubscribe !== 'function') return;
-            const remove = () => Promise.resolve().then(() => field.unsubscribe(id)).catch(() => {});
-            if (closed) remove();
-            else unsubscribe.push(remove);
-        }).catch(() => {});
+        async function subscribe(attempt) {
+            try {
+                const id = await field.subscribe(update);
+                if (typeof field.unsubscribe !== 'function') return;
+                const remove = () => Promise.resolve().then(() => field.unsubscribe(id)).catch(() => {});
+                if (closed) remove();
+                else unsubscribe.push(remove);
+            } catch (_) { retry(subscribe,attempt); }
+        }
+        if (typeof field.subscribe === 'function') subscribe(0);
         // On ID7 the gearbox and BasicDataSet fields only send notifications.
         // Some SDK wrappers still expose a getter even if the unit has none.
         if (['DataPowerTrain2','basicDataSet','statusGearboxDrive'].includes(name)) return;
@@ -159,24 +174,35 @@ function watch(builders, receive) {
         }, every));
         poll();
     }
-    async function connect(row) {
-        const p = await builders.buildTypedProxy('de.bmw.' + row[0], '1');
-        if (closed) return closeProxy(p);
-        proxies.push(p);
-        await p.init();
+    async function connect(row, attempt) {
         if (closed) return;
-        await p.waitUntilAvailable();
-        if (!closed) row.slice(1).forEach(name => observe(p[name], name));
+        let p;
+        try {
+            p = await builders.buildTypedProxy('de.bmw.' + row[0], '1');
+            if (closed) return closeProxy(p);
+            proxies.add(p);
+            await p.init();
+            if (closed) return;
+            await p.waitUntilAvailable();
+        } catch (_) {
+            if (proxies.delete(p)) closeProxy(p);
+            retry(n => connect(row,n),attempt);
+            return;
+        }
+        if (!closed) row.slice(1).forEach(name => {
+            try { observe(p[name],name); } catch (_) { /* optional field unavailable */ }
+        });
     }
-    subscriptions.forEach(row => setImmediate(() => {
-        if (!closed) connect(row).catch(() => {});
-    }));
+    subscriptions.forEach(row => setImmediate(() => connect(row,0)));
     return () => {
         if (closed) return;
         closed = true;
+        retries.forEach(clearTimeout);
+        retries.clear();
         timers.forEach(clearInterval);
         unsubscribe.forEach(remove => remove());
         proxies.forEach(closeProxy);
+        proxies.clear();
     };
 }
 

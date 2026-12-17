@@ -91,72 +91,6 @@
         },
         "14": {
           "type": "button",
-          "name": "preview",
-          "properties": {
-            "Visible": {
-              "value": 1,
-              "type": "UInt"
-            },
-            "Focusable": {
-              "value": 3,
-              "type": "UInt"
-            }
-          },
-          "rows": [
-            {
-              "Text": {
-                "value": "Показать на карте на 30 с",
-                "type": "Text"
-              }
-            }
-          ]
-        },
-        "15": {
-          "type": "button",
-          "name": "auto",
-          "properties": {
-            "Visible": {
-              "value": 1,
-              "type": "UInt"
-            },
-            "Focusable": {
-              "value": 3,
-              "type": "UInt"
-            }
-          },
-          "rows": [
-            {
-              "Text": {
-                "value": "Автоматический показ",
-                "type": "Text"
-              }
-            }
-          ]
-        },
-        "16": {
-          "type": "button",
-          "name": "drive",
-          "properties": {
-            "Visible": {
-              "value": 1,
-              "type": "UInt"
-            },
-            "Focusable": {
-              "value": 3,
-              "type": "UInt"
-            }
-          },
-          "rows": [
-            {
-              "Text": {
-                "value": "Показ в D на эту поездку",
-                "type": "Text"
-              }
-            }
-          ]
-        },
-        "17": {
-          "type": "button",
           "name": "layout",
           "properties": {
             "Visible": {
@@ -177,9 +111,9 @@
             }
           ]
         },
-        "18": {
+        "15": {
           "type": "button",
-          "name": "warmup",
+          "name": "temperatures",
           "properties": {
             "Visible": {
               "value": 1,
@@ -193,13 +127,13 @@
           "rows": [
             {
               "Text": {
-                "value": "Прогрев",
+                "value": "Температуры",
                 "type": "Text"
               }
             }
           ]
         },
-        "19": {
+        "16": {
           "type": "button",
           "name": "oil",
           "properties": {
@@ -221,7 +155,7 @@
             }
           ]
         },
-        "20": {
+        "17": {
           "type": "button",
           "name": "coolant",
           "properties": {
@@ -243,7 +177,7 @@
             }
           ]
         },
-        "21": {
+        "18": {
           "type": "button",
           "name": "atf",
           "properties": {
@@ -265,7 +199,7 @@
             }
           ]
         },
-        "22": {
+        "19": {
           "type": "button",
           "name": "oilLimit",
           "properties": {
@@ -287,7 +221,7 @@
             }
           ]
         },
-        "23": {
+        "20": {
           "type": "button",
           "name": "coolantLimit",
           "properties": {
@@ -309,7 +243,7 @@
             }
           ]
         },
-        "24": {
+        "21": {
           "type": "button",
           "name": "atfLimit",
           "properties": {
@@ -331,7 +265,7 @@
             }
           ]
         },
-        "25": {
+        "22": {
           "type": "button",
           "name": "sport",
           "properties": {
@@ -353,7 +287,7 @@
             }
           ]
         },
-        "26": {
+        "23": {
           "type": "button",
           "name": "boost",
           "properties": {
@@ -375,7 +309,7 @@
             }
           ]
         },
-        "27": {
+        "24": {
           "type": "button",
           "name": "power",
           "properties": {
@@ -397,7 +331,7 @@
             }
           ]
         },
-        "28": {
+        "25": {
           "type": "button",
           "name": "torque",
           "properties": {
@@ -419,7 +353,7 @@
             }
           ]
         },
-        "29": {
+        "26": {
           "type": "button",
           "name": "units",
           "properties": {
@@ -441,7 +375,7 @@
             }
           ]
         },
-        "30": {
+        "27": {
           "type": "button",
           "name": "night",
           "properties": {
@@ -463,7 +397,7 @@
             }
           ]
         },
-        "31": {
+        "28": {
           "type": "button",
           "name": "base",
           "properties": {
@@ -485,7 +419,7 @@
             }
           ]
         },
-        "32": {
+        "29": {
           "type": "button",
           "name": "city",
           "properties": {
@@ -507,7 +441,7 @@
             }
           ]
         },
-        "33": {
+        "30": {
           "type": "button",
           "name": "avg",
           "properties": {
@@ -529,7 +463,7 @@
             }
           ]
         },
-        "34": {
+        "31": {
           "type": "button",
           "name": "fuel",
           "properties": {
@@ -551,7 +485,7 @@
             }
           ]
         },
-        "35": {
+        "32": {
           "type": "button",
           "name": "highway",
           "properties": {
@@ -573,7 +507,7 @@
             }
           ]
         },
-        "36": {
+        "33": {
           "type": "button",
           "name": "range",
           "properties": {
@@ -595,7 +529,7 @@
             }
           ]
         },
-        "37": {
+        "34": {
           "type": "button",
           "name": "switching",
           "properties": {
@@ -617,7 +551,7 @@
             }
           ]
         },
-        "38": {
+        "35": {
           "type": "label",
           "name": "saved",
           "properties": {
@@ -639,7 +573,7 @@
             }
           ]
         },
-        "39": {
+        "36": {
           "type": "button",
           "name": "reset",
           "properties": {

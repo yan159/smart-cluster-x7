@@ -24,21 +24,11 @@ class Session {
         this.note = '';
         this.retryAt = 0;
         this.generation = 0;
-        this.drive = false;
+        this.watchId = 0;
     }
 
     resume() {
-        if (this.p.auto && this.p.resume && !this.stopWatch) this.enable();
-    }
-
-    background() {
-        return !!(this.stopWatch && this.p.auto && this.drive);
-    }
-
-    leave() {
-        if (this.kind === 'preview') this.stop('');
-        if (!this.background()) this.disable();
-        else this.check();
+        if (this.p.enabled) this.enable();
     }
 
     enable() {
@@ -47,7 +37,10 @@ class Session {
         this.retryAt = 0;
         this.values = new signals.Readings();
         this.model = new Model();
+        this.p.enabled = true;
+        const id = ++this.watchId;
         this.stopWatch = this.service.watch(this.builders, (field, value, time) => {
+            if (id !== this.watchId) return;
             this.values.receive(field, value, time);
             // Gear and speed immediately revoke permission. Coalesce other fast notifications.
             if (['statusGearboxDrive','DataPowerTrain2','statusCarSpeed2','statusEngineTemperature',
@@ -63,17 +56,14 @@ class Session {
         this.generation++;
         const close = this.stopLayer;
         this.stopLayer = null;
-        this.kind = null;
         this.note = note;
         this.shown = false;
-        clearTimeout(this.deadline);
         if (close) close();
     }
 
     disable() {
         this.stop('');
-        this.drive = false;
-        this.wasDriving = false;
+        this.watchId++;
         clearInterval(this.interval);
         if (this.stopWatch) this.stopWatch();
         this.stopWatch = null;
@@ -81,67 +71,38 @@ class Session {
         this.check();
     }
 
-    reason(data) {
-        if (!this.stopWatch) return 'Сначала включите Smart Cluster';
-        if (!data.ready) return 'Нужны P и скорость 0 км/ч';
-        if (!this.model.temperatures(data, this.p, true).length) return 'Нет выбранных свежих температур';
-        return '';
-    }
-
     save() {
-        this.saved = !this.store || this.store.save(this.p) ? 'Настройки сохранены' : 'Ошибка сохранения. До выхода';
+        this.saveFailed = !!(this.store && !this.store.save(this.p));
+        this.saved = this.saveFailed ? 'Ошибка записи профиля' : 'Настройки сохранены';
     }
 
     press(name) {
         if (name === 'master') {
-            this.p.resume = !this.stopWatch && this.p.auto;
+            this.p.enabled = !this.stopWatch;
             this.save();
-            return this.stopWatch ? this.disable() : this.enable();
+            return this.p.enabled ? this.enable() : this.disable();
         }
-        const now = this.service.now(), data = this.values.read(now);
-        if (name === 'preview' && this.kind === 'preview') {
-            this.stop('Тест остановлен');
-        } else if (!this.stopWatch || !data.ready) {
-            this.note = this.stopWatch ? 'Настройки доступны только в P при 0 км/ч' : 'Сначала включите Smart Cluster';
-        } else if (name === 'preview') {
-            const reason = this.reason(data);
-            if (reason) this.note = reason;
-            else {
-                this.stop('');
-                this.start('preview', now);
-            }
-        } else if (name === 'drive') {
-            if (!this.p.auto) this.note = 'Сначала включите автоматический показ';
-            else {
-                this.drive = !this.drive;
-                this.note = '';
-            }
+        const data = this.values.read(this.service.now());
+        if (!this.stopWatch || !data.ready || name === 'enabled') {
+            return;
         } else if (name === 'reset' || Object.prototype.hasOwnProperty.call(this.p, name)) {
             this.stop('');
             if (name === 'reset') {
-                this.p = profile.normalize();
+                this.p = profile.normalize({enabled:true});
                 this.model = new Model();
             } else profile.next(this.p, name);
-            if (!this.p.auto) this.drive = false;
-            this.p.resume = this.p.auto;
             this.retryAt = 0;
             this.save();
         }
         this.check();
     }
 
-    items(now, data) {
-        if (!this.stopWatch) return [];
-        if (this.kind === 'preview') {
-            return now >= this.until || !data.ready ? [] : this.model.temperatures(data, this.p, true);
-        }
-        return this.p.auto ? this.model.auto(data, this.p, this.drive) : [];
+    items(data) {
+        return this.stopWatch ? this.model.auto(data, this.p) : [];
     }
 
-    start(kind, now) {
+    start() {
         const token = ++this.generation;
-        this.kind = kind;
-        this.until = now + 30000;
         this.note = 'Проверка карты';
         const fail = msg => {
             if (this.generation !== token) return;
@@ -153,54 +114,38 @@ class Session {
             this.stopLayer = this.service.start(() => {
                 if (this.generation !== token) return [];
                 const t = this.service.now();
-                return this.items(t, this.values.read(t));
+                return this.items(this.values.read(t));
             }, fail, () => { if (this.generation === token) this.shown = true; });
-            if (kind === 'preview') this.deadline = setTimeout(() => {
-                if (this.generation === token) {
-                    this.stop('Тест завершен');
-                    this.check();
-                }
-            }, 30000);
         } catch (_) { fail('Нет связи с картой'); }
     }
 
     check(deferPaint) {
         const now = this.service.now(), data = this.values.read(now);
         this.model.update(data, this.p);
-        if (this.drive && data.gear === 'D') this.wasDriving = true;
-        if (this.wasDriving && data.ready) {
-            this.drive = false;
-            this.wasDriving = false;
-        }
-        if (this.kind === 'preview' && (now >= this.until || this.reason(data))) {
-            this.stop(now >= this.until ? 'Тест завершен' : this.reason(data));
-        }
-        if (this.kind !== 'preview') {
-            const items = this.items(now, data);
-            if (this.stopLayer && !items.length) this.stop('');
-            if (!this.stopLayer && items.length && now >= this.retryAt) this.start('auto', now);
-        }
+        const items = this.items(data);
+        if (this.stopLayer && !items.length) this.stop('');
+        if (!this.stopLayer && items.length && now >= this.retryAt) this.start();
         if (this.lastPaint !== undefined && now - this.lastPaint < 180 && deferPaint) return;
         this.lastPaint = now;
         const speed = data.kmh === null ? '?' : data.kmh === 0 ? '0' : '>0';
-        let status = this.note || (this.stopWatch ? this.reason(data) || 'Можно запустить тест' : 'Виджеты выключены');
-        if (this.stopWatch && this.p.auto && !this.note && (data.ready || this.drive && data.gear === 'D')) {
-            status = data.kmh === null ? 'Нет сигнала скорости' : 'Авто. Карта без виджетов';
+        const first = items[0];
+        let status = 'Виджеты выключены';
+        if (this.stopWatch) {
+            if (data.gear === '?' || data.kmh === null) status = 'Ожидание данных автомобиля';
+            else if (!data.ready && data.gear !== 'D') status = 'Показ при стоянке в P или в D';
+            else if (!first) status = 'Включено. Нет активных показателей';
+            else if (this.shown) {
+                const scene = ({sport:'Sport',city:'Город',highway:'Трасса'})[first[3]] || 'Температуры';
+                status = 'На карте    ' + scene;
+            } else status = this.note || 'Ожидание карты';
         }
-        if (data.ready && this.note === 'Настройки доступны только в P при 0 км/ч') this.note = '';
-        const first = this.items(now,data)[0];
-        const scene = first && ({sport:'Sport',city:'Город',highway:'Трасса'})[first[3]] || 'Прогрев';
-        if (this.shown) status = this.kind === 'preview' ?
-            'Тест. Осталось ' + Math.ceil((this.until - now) / 1000) + ' с' : 'Авто. ' + scene;
+        if (this.saveFailed) status = 'Не удалось сохранить настройки';
         const view = {
             master: this.stopWatch ? 'Выключить Smart Cluster' : 'Включить Smart Cluster',
             status,
             park: this.stopWatch ? 'Селектор ' + data.gear + '     Скорость ' + speed + ' км/ч' : 'Настройки доступны на стоянке',
-            preview: this.kind === 'preview' ? 'Остановить тест' : 'Показать на карте на 30 с',
-            auto: 'Автоматический показ    ' + on(this.p.auto),
-            drive: 'Показ в D на эту поездку    ' + on(this.drive),
             layout: 'Расположение    ' + ({top: 'Сверху',left: 'Слева',corners: 'По углам'})[this.p.layout],
-            warmup: 'Прогрев    ' + on(this.p.warmup),
+            temperatures: 'Температуры    ' + ({always:'Всегда',warmup:'До прогрева',off:'Выкл'})[this.p.temperatures],
             sport: 'Sport    ' + on(this.p.sport) + (data.sport ? '   Активен' : ''),
             units: 'Мощность    ' + (this.p.units === 'PS' ? 'л.с.' : 'кВт'),
             night: 'Затемнение ночью    ' + on(this.p.night),
@@ -214,7 +159,7 @@ class Session {
         for (const k of Object.keys(labels)) {
             const value = Number.isInteger(data[k]) ? data[k] + ' °C' : 'нет данных';
             view[k] = labels[k] + '    ' + (!this.p[k] ? 'Выкл' : this.stopWatch ? value : 'Вкл');
-            view[k+'Limit'] = labels[k] + '    скрыть выше ' + this.p[k+'Limit'] + ' °C';
+            view[k+'Limit'] = labels[k] + '    порог ' + this.p[k+'Limit'] + ' °C';
         }
         const trip = {avg:['Средняя БК 1',' км/ч'],fuel:['Расход БК 1',' л/100 км'],range:['Запас хода',' км']};
         for (const k of Object.keys(trip)) {

@@ -34,7 +34,7 @@ class Model {
 
     updateRoad(data,p) {
         const t = data.time.kmh;
-        if (!p.auto || !p.highway || !p.switching || data.gear !== 'D' || !Number.isFinite(data.kmh)) {
+        if (!p.enabled || !p.highway || !p.switching || data.gear !== 'D' || !Number.isFinite(data.kmh)) {
             this.road = false;
             this.speedSince = null;
             this.lastSpeed = null;
@@ -67,12 +67,12 @@ class Model {
         return items;
     }
 
-    temperatures(data, p, preview) {
+    temperatures(data, p, includeWarm) {
         const items = [];
         for (const key of Object.keys(limits)) {
             const t = data[key], limit = p[key+'Limit'];
             if (!p[key] || !Number.isInteger(t) || data.time[key] < this.since) continue;
-            if (!preview && (!p.warmup || this.warm[key].done)) continue;
+            if (p.temperatures === 'off' || (!includeWarm && this.warm[key].done)) continue;
             items.push([symbols[key], t+'°C', t / limit, t > limit ? 'done' : 'warm', p.night && data.night, p.layout]);
         }
         return items;
@@ -94,12 +94,18 @@ class Model {
         return items;
     }
 
-    auto(data, p, drive) {
-        if (!data.ready && !(drive && data.gear === 'D' && data.kmh !== null)) return [];
-        const warm = this.temperatures(data, p, false);
-        if (warm.length) return warm;
-        if (!data.ready && p.sport && data.sport && data.time.mode >= this.since) return this.sport(data,p);
-        return this.normal(data,p);
+    auto(data, p) {
+        if (!p.enabled || (!data.ready && !(data.gear === 'D' && Number.isFinite(data.kmh)))) return [];
+        const always = p.temperatures === 'always';
+        const heating = this.temperatures(data,p,false);
+        const temps = always ? this.temperatures(data,p,true) : heating;
+        if (heating.length) return temps;
+        if (!data.ready && p.sport && data.sport && data.time.mode >= this.since) {
+            const sport = this.sport(data,p);
+            if (sport.length) return sport;
+        }
+        const normal = this.normal(data,p);
+        return normal.length ? normal : temps;
     }
 }
 module.exports = Model;

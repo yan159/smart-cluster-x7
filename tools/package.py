@@ -12,9 +12,8 @@ version = sys.argv[1]
 description = 'Прогрев, Sport, город и трасса на карте Maps on Cluster. iDrive 7.'
 rows = [
     ('master','Включить Smart Cluster'), ('status','Виджеты выключены'),
-    ('park','Настройки доступны на стоянке'), ('preview','Показать на карте на 30 с'),
-    ('auto','Автоматический показ'), ('drive','Показ в D на эту поездку'),
-    ('layout','Расположение'), ('warmup','Прогрев'),
+    ('park','Настройки доступны на стоянке'),
+    ('layout','Расположение'), ('temperatures','Температуры'),
     ('oil','Масло двигателя'), ('coolant','Антифриз'), ('atf','Масло АКПП'),
     ('oilLimit','Порог масла'), ('coolantLimit','Порог антифриза'), ('atfLimit','Порог АКПП'),
     ('sport','Sport'), ('boost','Наддув'), ('power','Мощность'), ('torque','Момент'),
@@ -40,6 +39,7 @@ for f in (app/'mgu-app.json',package/'package.json',package/'npm-shrinkwrap.json
         obj['modules'] = ['src/'+k+'.js' for k in ['main','session','model','profile','signals','render','strip','art']]
     if f.name == 'package.json':
         obj['description'] = description
+        obj['mguAppStartType'] = 'autostart'
         if 'OFL.txt' not in obj['files']:
             obj['files'].append('OFL.txt')
     write(f,obj)

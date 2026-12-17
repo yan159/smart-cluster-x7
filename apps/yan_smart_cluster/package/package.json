@@ -1,6 +1,6 @@
 {
   "name": "yan_smart_cluster",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Прогрев, Sport, город и трасса на карте Maps on Cluster. iDrive 7.",
   "main": "javascript/runner.js",
   "oapAppSettings": {
@@ -33,5 +33,6 @@
     "node": ">=8.7.0"
   },
   "author": "yan159",
-  "mguLocalOnly": true
+  "mguLocalOnly": true,
+  "mguAppStartType": "autostart"
 }

@@ -5,8 +5,8 @@ const path = require('path');
 
 const limits = { oil: 80, coolant: 85, atf: 60 };
 const defaults = { city: false, highway: false, switching: false, avg: true, fuel: true, range: true,
-    resume: false, auto: false, warmup: true, sport: true, boost: true, power: true, torque: true, night: true, oil: true, coolant: true, atf: true };
-const choices = { base: ['map','city','highway'], units: ['kW','PS'], layout: ['top','left','corners'] };
+    enabled: false, sport: true, boost: true, power: true, torque: true, night: true, oil: true, coolant: true, atf: true };
+const choices = { temperatures: ['always','warmup','off'], base: ['map','city','highway'], units: ['kW','PS'], layout: ['top','left','corners'] };
 
 function normalize(input) {
     const p = Object.assign({}, defaults);
@@ -22,6 +22,9 @@ function normalize(input) {
     for (const key of Object.keys(choices)) {
         p[key] = choices[key].includes(source[key]) ? source[key] : choices[key][0];
     }
+    // Older releases persisted the master only when automatic display was selected.
+    if (source.enabled === undefined) p.enabled = source.auto === true && source.resume === true;
+    if (source.temperatures === undefined && source.warmup === false) p.temperatures = 'off';
     return p;
 }
 
@@ -48,7 +51,13 @@ function storage(folder) {
                 fs.writeFileSync(file+'.tmp', JSON.stringify(normalize(p)), { mode: 0o600 });
                 fs.renameSync(file+'.tmp', file);
                 return true;
-            } catch (_) { return false; }
+            } catch (_) {
+                // Never leave an old ON profile when disabling if it can be removed.
+                if (!p.enabled) {
+                    try { fs.unlinkSync(file); } catch (_) { /* report the write error */ }
+                }
+                return false;
+            }
         }
     };
 }

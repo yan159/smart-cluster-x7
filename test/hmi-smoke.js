@@ -11,7 +11,7 @@ const ui = require('../apps/yan_smart_cluster/package/rhmiData/uiDescriptions/ID
 const uuid = desc.application.entryPoints[0].uuid;
 const manifest = require('../apps/yan_smart_cluster/package/manifest.json');
 const cells = {}, values = {};
-let app, opened, available, count = 0;
+let app, opened, available, count = 0, startup = 'ENTRY_POINT', headless = false, layers = 0;
 const tick = () => new Promise(r => setImmediate(r));
 
 class OnlineApp extends EventEmitter {
@@ -19,8 +19,8 @@ class OnlineApp extends EventEmitter {
         super();
         app = this;
         this.appDescription = desc;
-        this.startReason = 'ENTRY_POINT';
-        this.rhmiApplication = Object.assign(new EventEmitter(), {
+        this.startReason = startup;
+        this.rhmiApplication = headless ? null : Object.assign(new EventEmitter(), {
             getByName: name => cells[name],
             mapEntryState: (id, state) => {
                 assert.strictEqual(id, uuid);
@@ -87,7 +87,17 @@ async function smoke() {
         'oap-sdk/src/core/OnlineApp.js': OnlineApp,
         'oap-sdk/src/someip/someipBuilders': builders
     };
-    new Function('require',code)(name => imports[name] || require(path.join(root,'src',name)));
+    const boot = () => {
+        new Function('require',code)(name => imports[name] || require(path.join(root,'src',name)));
+        app.x7.service.start = (rows, fail, shown) => {
+            layers++;
+            setImmediate(shown);
+            return () => { layers--; };
+        };
+    };
+    const settle = async () => { await tick(); await tick(); await tick(); };
+    assert.strictEqual(require(path.join(root,'package/package.json')).mguAppStartType,'autostart');
+    boot();
     await tick();
     assert.strictEqual(available,'ENABLED');
     assert.strictEqual(opened,uuid);
@@ -110,10 +120,44 @@ async function smoke() {
     assert.ok(values.atf.includes('нет данных'));
     cells.ST_X7.emit('visible',{ visible:0 });
     await tick();
-    assert.strictEqual(count,0);
+    assert.strictEqual(count,7);
+    assert.strictEqual(layers,1);
     cells.ST_X7.emit('visible',{ visible:1 });
     await tick();
-    assert.strictEqual(values.master,'Включить Smart Cluster');
-    console.log('RHMI smoke OK',process.version);
+    assert.strictEqual(values.master,'Выключить Smart Cluster');
+    app.x7.disable();
+    await settle();
+    assert.strictEqual(count,0);
+    assert.strictEqual(layers,0);
+
+    // A saved entry point must never steal focus on a background start.
+    startup = 'AUTOSTART';
+    opened = null;
+    boot();
+    await settle();
+    assert.strictEqual(opened,null);
+    assert.strictEqual(count,7);
+    assert.strictEqual(layers,1);
+    app.rhmiApplication.emit('restoreHmi');
+    app.emit('changeVisibility',{visible:false});
+    await settle();
+    assert.strictEqual(count,7);
+    app.x7.disable();
+    await settle();
+    headless = true;
+    boot();
+    await settle();
+    assert.strictEqual(count,7);
+    assert.strictEqual(layers,1);
+    app.x7.press('master');
+    await settle();
+    assert.strictEqual(layers,0);
+    assert.strictEqual(count,0);
+    boot();
+    await settle();
+    assert.strictEqual(count,0);
+    assert.strictEqual(layers,0);
+    assert.strictEqual(app.x7.interval,undefined);
+    console.log('RHMI, autostart and persisted OFF OK',process.version);
 }
 smoke().catch(e => { console.error(e); process.exit(1); });

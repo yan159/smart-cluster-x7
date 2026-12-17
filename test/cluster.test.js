@@ -72,58 +72,67 @@ function harness(t) {
     });
     h.advance = ms => { now += ms; s.check(); };
     h.add = (k,v) => receive(k,v,now);
-    h.begin = () => { s.press('master'); parked(h.add); s.press('preview'); };
+    h.begin = () => { s.press('master'); parked(h.add); };
     t.after(() => s.disable());
     return h;
 }
 
 test('Default off, per-metric switches, master off and no automatic replay', t => {
     const h = harness(t), s = h.session;
-    s.press('preview');
+    s.resume();
     assert.equal(h.starts + h.watches, 0);
-    s.press('master');
-    parked(h.add);
+    h.begin();
     s.press('coolant');
-    s.press('preview');
     assert.deepEqual(h.read().map(item => item.slice(0,2)), [['OIL','55°C']]);
     s.press('oil');
-    assert.equal(h.drops, 1);
-    s.press('preview');
-    assert.equal(h.starts, 1);
+    assert.equal(h.drops,h.starts);
     s.press('oil');
-    s.press('preview');
+    const before = h.starts;
     s.press('master');
-    assert.equal(h.drops, 2);
-    assert.equal(h.watches, 0);
-    s.press('master');
-    s.press('preview');
-    assert.equal(h.starts, 2);
+    assert.equal(h.drops,before);
+    assert.equal(h.watches,0);
+    s.resume();
     parked(h.add);
-    assert.equal(h.starts, 2);
+    assert.equal(h.starts,before);
+    s.press('master');
+    assert.equal(h.starts,before);
+    parked(h.add);
+    assert.equal(h.starts,before+1);
 });
 
-for (const why of ['speed', 'selector', 'stale', 'timeout', 'disconnect', 'cancel']) {
-    test('Preview stops on ' + why, t => {
+for (const why of ['speed', 'selector', 'stale', 'disconnect', 'cancel']) {
+    test('Automatic display stops on ' + why, t => {
         const h = harness(t);
         h.begin();
         assert.equal(h.starts, 1);
         h.shown();
         if (why === 'speed') h.add('statusCarSpeed2', { speedVehicleCentreOfGravity: 1 });
-        if (why === 'selector') h.add('statusGearboxDrive', { statusActualStageDrive: 'D' });
+        if (why === 'selector') h.add('statusGearboxDrive', { statusActualStageDrive: 'R' });
         if (why === 'stale') h.advance(2500);
-        if (why === 'timeout') {
-            for (let i = 0; i < 29; i++) { h.advance(1000); parked(h.add); }
-            assert.equal(h.drops, 0);
-            h.advance(1000);
-        }
         if (why === 'disconnect') h.fail('lost');
-        if (why === 'cancel') h.session.press('preview');
-        parked(h.add);
+        if (why === 'cancel') h.session.press('master');
         assert.equal(h.drops, 1);
         assert.equal(h.starts, 1);
         assert.deepEqual(h.read(), []);
     });
 }
+
+test('A single switch keeps warm temperatures visible beyond 30 seconds in P and D', t => {
+    const h = harness(t);
+    h.begin();
+    for (let i=0; i<120; i++) {
+        h.advance(1000);
+        h.add('statusGearboxDrive',{statusActualStageDrive:i < 60 ? 'P' : 'D'});
+        h.add('statusCarSpeed2',{speedVehicleCentreOfGravity:i < 60 ? 0 : 640});
+        h.add('statusEngineTemperature',{temperatureEngineDrive:145,temperatureEngineOilDrive:140});
+        assert.equal(h.read().length,2);
+    }
+    assert.equal(h.starts,1);
+    assert.equal(h.drops,0);
+    h.session.press('master');
+    assert.equal(h.watches,0);
+    assert.equal(h.drops,1);
+});
 
 test('ID7 only subscribes to the three fields without getters, even with generic SDK wrappers', async t => {
     const fields = ['statusGearboxDrive', 'DataPowerTrain2', 'basicDataSet'];
@@ -281,3 +290,33 @@ for (const mode of ['ok', 'corners', 'id8', 'wrong size', 'bad length']) {
         assert.deepEqual(frame.slice(14),strip.draw([['OIL','55°C']]));
     });
 }
+
+test('Cold boot recovers delayed providers and notifications, OFF cancels retries', async t => {
+    let connections = 0, attempts = 0, pending = 0;
+    const events = [];
+    let resolve;
+    const received = new Promise(r => { resolve = r; });
+    const stop = watch({
+        async buildTypedProxy(iface) {
+            const selector = iface.endsWith('.VehicleInformation');
+            if (selector && !connections++) throw new Error('provider starting');
+            const p = {init() {}, waitUntilAvailable() {}, shutdown() {}};
+            if (selector) {
+                p.statusGearboxDrive = { async subscribe(cb) {
+                    if (!attempts++) throw new Error('not ready yet');
+                    cb({statusActualStageDrive:'P'});
+                }};
+                p.DataPowerTrain2 = { async subscribe() { pending++; throw new Error('offline'); }};
+            }
+            return p;
+        }
+    }, (field,value) => {events.push([field,value]);resolve();},5);
+    t.after(stop);
+    await received;
+    stop();
+    const n = pending;
+    await new Promise(r => setTimeout(r,35));
+    assert.equal(pending,n);
+    assert.equal(connections,2);
+    assert.deepEqual(events,[['statusGearboxDrive',{statusActualStageDrive:'P'}]]);
+});

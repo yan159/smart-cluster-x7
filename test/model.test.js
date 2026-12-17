@@ -38,10 +38,10 @@ function rig(t) {
     return h;
 }
 
-test('Cold start: strict five seconds per sensor, warm start stays empty, preview still works', t => {
+test('Cold start: strict five seconds per sensor, warm start stays empty in warm-up mode', t => {
     const h = rig(t);
+    h.s.press('temperatures');
     h.temps(40,50);
-    h.s.press('auto');
     assert.equal(h.read().length,2);
     for (let i=0; i<7; i++) {
         h.wait(1000);
@@ -55,12 +55,14 @@ test('Cold start: strict five seconds per sensor, warm start stays empty, previe
     h.drive('P',0);
     h.temps(90,90);
     assert.equal(h.s.stopLayer,null);
-    h.s.press('preview');
+    h.s.press('temperatures');
+    assert.equal(h.s.stopLayer,null);
+    h.s.press('temperatures');
     assert.equal(h.read().length,2);
 });
 
 test('A sample gap and equality reset the pending warm-up timer', () => {
-    const m = new Model(), p = profile.normalize();
+    const m = new Model(), p = profile.normalize({enabled:true,temperatures:'warmup'});
     const step = (t,v) => {
         const data = {ready:true, time:{oil:t},oil:v};
         m.update(data,p);
@@ -76,12 +78,12 @@ test('Atomic profile persists only preferences and recovers from corrupt data', 
     t.after(() => fs.rmSync(dir,{recursive:true,force:true}));
     const store = profile.storage(dir);
     const p = store.load();
-    profile.next(p,'auto');
+    profile.next(p,'enabled');
     profile.next(p,'oilLimit');
     p.rawSpeed = 12;
     assert.equal(store.save(p),true);
     assert.equal(store.load().oilLimit,85);
-    assert.equal(store.load().auto,true);
+    assert.equal(store.load().enabled,true);
     assert.equal(store.load().rawSpeed,undefined);
     fs.writeFileSync(path.join(dir,'x7-profile.json'),'{');
     assert.deepEqual(store.load(),profile.normalize());
@@ -90,7 +92,6 @@ test('Atomic profile persists only preferences and recovers from corrupt data', 
 test('Settings are locked without P, master always stops, failed map waits for fresh samples', t => {
     const h = rig(t);
     h.temps(50,60);
-    h.s.press('auto');
     const old = h.read;
     h.fail('busy');
     h.wait(4100);
@@ -123,15 +124,12 @@ test('Layouts keep each corner fixed and leave the map center clear', () => {
     }
 });
 
-test('Driving is opt-in, lasts one trip and stops on conflicting signals', t => {
+test('Selection survives parking and stops on conflicting signals', t => {
     const h = rig(t);
     h.temps(48,60);
-    h.s.press('auto');
     h.drive('D',1);
-    assert.equal(h.s.stopLayer,null);
+    assert.equal(h.read().length,2);
     h.drive('P',0);
-    h.s.press('drive');
-    h.s.leave();
     assert.equal(h.watches,1);
     h.drive('D',24);
     h.add('DataPowerTrain2',{statusGearSelectionDrive:'_3'});
@@ -142,9 +140,8 @@ test('Driving is opt-in, lasts one trip and stops on conflicting signals', t => 
     assert.equal(h.read().length,2);
     h.drive('P',0);
     h.add('DataPowerTrain2',{statusGearSelectionDrive:3});
-    assert.equal(h.s.drive,false);
-    h.s.leave();
-    assert.equal(h.watches,0);
+    assert.equal(h.s.p.enabled,true);
+    assert.equal(h.watches,1);
 });
 
 test('Fresh gear without speed cannot permit moving or parked overlays', () => {
@@ -154,7 +151,7 @@ test('Fresh gear without speed cannot permit moving or parked overlays', () => {
     r.receive('statusEngineTemperature',{temperatureEngineDrive:88},2400);
     const d = r.read(2500);
     m.update(d,p);
-    assert.deepEqual(m.auto(d,p,true),[]);
+    assert.deepEqual(m.auto(d,profile.normalize({enabled:true})),[]);
 });
 
 function sportInputs(h) {
@@ -168,14 +165,12 @@ function sportInputs(h) {
 test('Warm-up precedes Sport, units convert, toggles apply and leaving Sport clears its layer', t => {
     const h = rig(t);
     h.temps(50,60);
-    h.s.press('auto');
-    h.s.press('drive');
     sportInputs(h);
     h.drive('D',22);
     assert.equal(h.read()[0][0],'OIL');
     h.drive('P',0);
-    h.s.press('warmup');
-    h.s.press('drive');
+    h.s.press('temperatures');
+    h.s.press('temperatures');
     assert.equal(h.s.stopLayer,null);
     h.drive('D',21);
     assert.deepEqual(h.read().map(x => x[1]),['1.24bar','157kW','500Nm']);
@@ -184,7 +179,6 @@ test('Warm-up precedes Sport, units convert, toggles apply and leaving Sport cle
     h.drive('P',0);
     h.s.press('units');
     h.s.press('boost');
-    h.s.press('drive');
     h.drive('D',10);
     h.add('statusFESVehicleDynamicSwitchHMI',{actualValueModeDrivingExperience:2});
     assert.deepEqual(h.read().map(x => x[1]),['214PS','500Nm']);
@@ -238,7 +232,7 @@ test('City and highway are independent and unsupported BC units are omitted', ()
 });
 
 test('Highway transition needs uninterrupted speed above 90 for 120 s and below 70 for 180 s', () => {
-    const m = new Model(), p = profile.normalize({ auto:true, highway:true, switching:true });
+    const m = new Model(), p = profile.normalize({ enabled:true, highway:true, switching:true });
     let t = 0;
     const tick = (kmh, n=1, step=1000) => {
         for (let i=0; i<n; i++) m.updateRoad({gear:'D', kmh, time:{kmh:t+=step}},p);
@@ -271,4 +265,14 @@ test('Every generated RHMI row is bound, has a label and a matching ID7 type', (
     const names = Object.values(ui.containers['1'].components).filter(c=>c.type!=='title').map(c=>c.name);
     assert.deepEqual(Object.keys(rows).sort(),names.sort());
     assert.ok(Object.values(rows).every(v=>typeof v==='string' && v.length));
+});
+
+test('Migrate only an explicitly enabled automatic profile. Preserve OFF and choices', () => {
+    assert.equal(profile.normalize({auto:true,resume:true}).enabled,true);
+    assert.equal(profile.normalize({auto:true,resume:false}).enabled,false);
+    assert.equal(profile.normalize({auto:false,resume:true}).enabled,false);
+    assert.equal(profile.normalize({enabled:false,auto:true,resume:true}).enabled,false);
+    assert.equal(profile.normalize({warmup:false}).temperatures,'off');
+    assert.equal(profile.normalize({}).temperatures,'always');
+    assert.equal(profile.normalize({enabled:'true'}).enabled,false);
 });
