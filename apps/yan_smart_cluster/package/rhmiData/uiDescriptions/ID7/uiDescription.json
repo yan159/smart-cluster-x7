@@ -83,7 +83,7 @@
           "rows": [
             {
               "Text": {
-                "value": "Для проверки выберите P",
+                "value": "Настройки доступны на стоянке",
                 "type": "Text"
               }
             }
@@ -113,6 +113,50 @@
         },
         "15": {
           "type": "button",
+          "name": "auto",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Автоматический показ",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "16": {
+          "type": "button",
+          "name": "warmup",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Прогрев",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "17": {
+          "type": "button",
           "name": "oil",
           "properties": {
             "Visible": {
@@ -133,7 +177,7 @@
             }
           ]
         },
-        "16": {
+        "18": {
           "type": "button",
           "name": "coolant",
           "properties": {
@@ -155,7 +199,7 @@
             }
           ]
         },
-        "17": {
+        "19": {
           "type": "button",
           "name": "atf",
           "properties": {
@@ -172,6 +216,116 @@
             {
               "Text": {
                 "value": "Масло АКПП",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "20": {
+          "type": "button",
+          "name": "oilLimit",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Порог масла",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "21": {
+          "type": "button",
+          "name": "coolantLimit",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Порог антифриза",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "22": {
+          "type": "button",
+          "name": "atfLimit",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Порог АКПП",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "23": {
+          "type": "label",
+          "name": "saved",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 0,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Настройки",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "24": {
+          "type": "button",
+          "name": "reset",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Сбросить настройки",
                 "type": "Text"
               }
             }

@@ -50,7 +50,10 @@ class Readings {
         const temp = get('statusEngineTemperature') || {};
         const box = get('basicDataSet') || {};
         const kmh = Number.isInteger(speed) && speed >= 0 && speed < 65535 ? speed / 64 : null;
+        const engineAt = this.samples.statusEngineTemperature;
+        const boxAt = this.samples.basicDataSet;
         return {
+            time: { oil: engineAt && engineAt.time, coolant: engineAt && engineAt.time, atf: boxAt && boxAt.time },
             ready: park && kmh === 0,
             gear: !values.length ? '?' : park ? 'P' : 'P не подтвержден',
             kmh,

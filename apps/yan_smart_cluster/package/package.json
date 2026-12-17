@@ -1,7 +1,7 @@
 {
   "name": "yan_smart_cluster",
-  "version": "0.1.1",
-  "description": "Тест температур на карте Maps on Cluster в положении P. Только iDrive 7.",
+  "version": "0.2.0",
+  "description": "Температуры и автоматический прогрев на карте Maps on Cluster. iDrive 7.",
   "main": "javascript/runner.js",
   "oapAppSettings": {
     "maxDiskUsage": 5242880,
@@ -23,7 +23,8 @@
     "npm-shrinkwrap.json",
     "permissions.json",
     "javascript",
-    "manifest.json"
+    "manifest.json",
+    "OFL.txt"
   ],
   "dependencies": {
     "oap-sdk": "24.10.2"

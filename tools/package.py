@@ -1,0 +1,63 @@
+"""Regenerate ID7 rows and synchronize the release metadata."""
+from pathlib import Path
+import json
+import xml.etree.ElementTree as ET
+import sys
+
+root = Path(__file__).resolve().parents[1]
+app = root / 'apps/yan_smart_cluster'
+package = app / 'package'
+ui = package / 'rhmiData/uiDescriptions/ID7'
+version = sys.argv[1]
+description = 'Температуры и автоматический прогрев на карте Maps on Cluster. iDrive 7.'
+rows = [
+    ('master','Включить Smart Cluster'), ('status','Виджеты выключены'),
+    ('park','Настройки доступны на стоянке'), ('preview','Показать на карте на 30 с'),
+    ('auto','Автоматический показ'), ('warmup','Прогрев'),
+    ('oil','Масло двигателя'), ('coolant','Антифриз'), ('atf','Масло АКПП'),
+    ('oilLimit','Порог масла'), ('coolantLimit','Порог антифриза'), ('atfLimit','Порог АКПП'),
+    ('saved','Настройки'), ('reset','Сбросить настройки')
+]
+
+
+def read(f):
+    return json.loads(f.read_text())
+
+
+def write(f,obj):
+    f.write_text(json.dumps(obj,indent=2,ensure_ascii=False)+'\n')
+
+
+for f in (app/'mgu-app.json',package/'package.json',package/'npm-shrinkwrap.json',package/'rhmiData/application.json'):
+    obj = read(f)
+    obj.get('application',obj)['version'] = version
+    if f.name == 'mgu-app.json':
+        obj['modules'] = ['src/'+k+'.js' for k in ['main','session','model','profile','signals','render','strip','art']]
+    if f.name == 'package.json':
+        obj['description'] = description
+        if 'OFL.txt' not in obj['files']:
+            obj['files'].append('OFL.txt')
+    write(f,obj)
+repo = read(root/'mgu-repo.json')
+repo['components'][0]['description'] = description
+write(root/'mgu-repo.json', repo)
+
+tree = ET.parse(ui/'application.xml')
+group = tree.find(".//layoutGroup[@name='List']")
+for elem in group.findall('component'):
+    group.remove(elem)
+doc = read(ui/'uiDescription.json')
+state = doc['containers']['1']
+state['components'] = {'10': state['components']['10']}
+for i,(name,label) in enumerate(rows,11):
+    kind = 'label' if name in ('status','park','saved') else 'button'
+    focus = 0 if kind=='label' else 3
+    elem = ET.SubElement(group,'component',id=str(i),type=kind,widget='LT_'+kind.title()+'_1Row')
+    ET.SubElement(elem,'property',id='2',value='1')
+    ET.SubElement(elem,'property',id='3',value=str(focus))
+    state['components'][str(i)] = dict(type=kind,name=name,properties=dict(Visible=dict(value=1,type='UInt'),
+        Focusable=dict(value=focus,type='UInt')),rows=[dict(Text=dict(value=label,type='Text'))])
+ET.indent(tree,space='  ')
+xml = ET.tostring(tree.getroot(),encoding='unicode').replace(' />','/>')
+(ui/'application.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n'+xml+'\n')
+write(ui/'uiDescription.json',doc)

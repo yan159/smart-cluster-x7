@@ -2,25 +2,36 @@
 
 const signals = require('./signals.js');
 const render = require('./render.js');
-const strip = require('./strip.js');
+const profile = require('./profile.js');
+const Model = require('./model.js');
 
 const labels = { oil: 'Масло двигателя', coolant: 'Антифриз', atf: 'Масло АКПП' };
+const on = flag => flag ? 'Вкл' : 'Выкл';
 
 class Session {
     constructor(builders, display, service) {
         this.builders = builders;
         this.display = display;
-        this.service = service || { watch: signals.watch, start: render.start, now: signals.clock };
-        this.metrics = { oil: true, coolant: true, atf: true };
+        this.service = service || { watch: signals.watch, start: render.start, now: signals.clock,
+            store: profile.storage(process.cwd()) };
+        this.store = this.service.store;
+        this.p = this.store ? this.store.load() : profile.normalize();
+        this.saved = 'Профиль X7';
         this.stopWatch = null;
         this.stopLayer = null;
         this.values = new signals.Readings();
-        this.note = 'Виджеты выключены';
+        this.model = new Model();
+        this.note = '';
+        this.retryAt = 0;
+        this.generation = 0;
     }
 
     enable() {
-        this.note = 'Проверка датчиков';
+        if (this.stopWatch) return;
+        this.note = '';
+        this.retryAt = 0;
         this.values = new signals.Readings();
+        this.model = new Model();
         this.stopWatch = this.service.watch(this.builders, (field, value, time) => {
             this.values.receive(field, value, time);
             this.check();
@@ -30,15 +41,18 @@ class Session {
     }
 
     stop(note) {
-        if (this.stopLayer) this.stopLayer();
+        this.generation++;
+        const close = this.stopLayer;
         this.stopLayer = null;
+        this.kind = null;
         this.note = note;
         this.shown = false;
         clearTimeout(this.deadline);
+        if (close) close();
     }
 
     disable() {
-        this.stop('Виджеты выключены');
+        this.stop('');
         clearInterval(this.interval);
         if (this.stopWatch) this.stopWatch();
         this.stopWatch = null;
@@ -49,63 +63,105 @@ class Session {
     reason(data) {
         if (!this.stopWatch) return 'Сначала включите Smart Cluster';
         if (!data.ready) return 'Нужны P и скорость 0 км/ч';
-        if (!strip.rows(data, this.metrics).length) return 'Нет выбранных свежих температур';
+        if (!this.model.temperatures(data, this.p, true).length) return 'Нет выбранных свежих температур';
         return '';
+    }
+
+    save() {
+        this.saved = !this.store || this.store.save(this.p) ? 'Настройки сохранены' : 'Ошибка сохранения. До выхода';
     }
 
     press(name) {
         if (name === 'master') return this.stopWatch ? this.disable() : this.enable();
-        if (name === 'preview') {
-            if (this.stopLayer) this.stop('Показ остановлен');
-            else this.preview();
-        } else if (Object.prototype.hasOwnProperty.call(this.metrics, name)) {
-            this.metrics[name] = !this.metrics[name];
-            if (this.stopLayer) this.stop('Настройки изменены. Повторите тест');
+        const now = this.service.now(), data = this.values.read(now);
+        if (name === 'preview' && this.kind === 'preview') {
+            this.stop('Тест остановлен');
+        } else if (!this.stopWatch || !data.ready) {
+            this.note = this.stopWatch ? 'Настройки доступны только в P при 0 км/ч' : 'Сначала включите Smart Cluster';
+        } else if (name === 'preview') {
+            const reason = this.reason(data);
+            if (reason) this.note = reason;
+            else {
+                this.stop('');
+                this.start('preview', now);
+            }
+        } else if (name === 'reset' || Object.prototype.hasOwnProperty.call(this.p, name)) {
+            this.stop('');
+            if (name === 'reset') {
+                this.p = profile.normalize();
+                this.model = new Model();
+            } else profile.next(this.p, name);
+            this.retryAt = 0;
+            this.save();
         }
         this.check();
     }
 
-    preview() {
-        const now = this.service.now();
-        const reason = this.reason(this.values.read(now));
-        if (reason) return this.stop(reason);
+    items(now, data) {
+        if (!this.stopWatch) return [];
+        if (this.kind === 'preview') {
+            return now >= this.until || !data.ready ? [] : this.model.temperatures(data, this.p, true);
+        }
+        return this.p.auto ? this.model.auto(data, this.p) : [];
+    }
+
+    start(kind, now) {
+        const token = ++this.generation;
+        this.kind = kind;
         this.until = now + 30000;
         this.note = 'Проверка карты';
+        const fail = msg => {
+            if (this.generation !== token) return;
+            this.stop(msg);
+            this.model.since = this.service.now();
+            this.retryAt = this.model.since + 4000;
+        };
         try {
             this.stopLayer = this.service.start(() => {
-                const t = this.service.now(), data = this.values.read(t);
-                if (!this.stopLayer || t >= this.until || this.reason(data)) return [];
-                return strip.rows(data, this.metrics);
-            }, msg => {
-                this.stop(msg);
-                this.check();
-            }, () => { this.shown = true; });
-            this.deadline = setTimeout(() => {
-                this.stop('Тест завершен');
-                this.check();
+                if (this.generation !== token) return [];
+                const t = this.service.now();
+                return this.items(t, this.values.read(t));
+            }, fail, () => { if (this.generation === token) this.shown = true; });
+            if (kind === 'preview') this.deadline = setTimeout(() => {
+                if (this.generation === token) {
+                    this.stop('Тест завершен');
+                    this.check();
+                }
             }, 30000);
-        } catch (_) {
-            this.stop('Нет связи с картой');
-        }
+        } catch (_) { fail('Нет связи с картой'); }
     }
 
     check() {
-        const now = this.service.now();
-        const data = this.values.read(now);
-        const reason = this.reason(data);
-        if (this.stopLayer && (reason || now >= this.until)) this.stop(reason || 'Тест завершен');
+        const now = this.service.now(), data = this.values.read(now);
+        this.model.update(data, this.p);
+        if (this.kind === 'preview' && (now >= this.until || this.reason(data))) {
+            this.stop(now >= this.until ? 'Тест завершен' : this.reason(data));
+        }
+        if (this.kind !== 'preview') {
+            const items = this.items(now, data);
+            if (this.stopLayer && !items.length) this.stop('');
+            if (!this.stopLayer && items.length && now >= this.retryAt) this.start('auto', now);
+        }
         const speed = data.kmh === null ? '?' : data.kmh === 0 ? '0' : '>0';
+        let status = this.note || (this.stopWatch ? this.reason(data) || 'Можно запустить тест' : 'Виджеты выключены');
+        if (this.stopWatch && this.p.auto && !this.note && data.ready) status = 'Авто. Карта без виджетов';
+        if (this.shown) status = this.kind === 'preview' ?
+            'Тест. Осталось ' + Math.ceil((this.until - now) / 1000) + ' с' : 'Авто. Прогрев';
         const view = {
             master: this.stopWatch ? 'Выключить Smart Cluster' : 'Включить Smart Cluster',
-            status: this.shown ? 'Карта 1088x480  |  Осталось ' + Math.ceil((this.until - now) / 1000) + ' с' :
-                this.note === 'Проверка датчиков' ? reason || 'Можно запустить тест' : this.note,
-            park: this.stopWatch ? 'Селектор ' + data.gear + '     Скорость ' + speed + ' км/ч' : 'Тест только на стоянке, без маршрута',
-            preview: this.stopLayer ? 'Остановить показ' : 'Показать на карте на 30 с'
+            status,
+            park: this.stopWatch ? 'Селектор ' + data.gear + '     Скорость ' + speed + ' км/ч' : 'Настройки доступны на стоянке',
+            preview: this.kind === 'preview' ? 'Остановить тест' : 'Показать на карте на 30 с',
+            auto: 'Автоматический показ    ' + on(this.p.auto),
+            warmup: 'Прогрев    ' + on(this.p.warmup),
+            saved: this.saved,
+            reset: 'Вернуть исходные настройки'
         };
-        Object.keys(labels).forEach(k => {
+        for (const k of Object.keys(labels)) {
             const value = Number.isInteger(data[k]) ? data[k] + ' °C' : 'нет данных';
-            view[k] = labels[k] + '    ' + (!this.metrics[k] ? 'Выкл' : this.stopWatch ? value : 'Вкл');
-        });
+            view[k] = labels[k] + '    ' + (!this.p[k] ? 'Выкл' : this.stopWatch ? value : 'Вкл');
+            view[k+'Limit'] = labels[k] + '    скрыть выше ' + this.p[k+'Limit'] + ' °C';
+        }
         this.display(view);
     }
 }

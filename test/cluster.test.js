@@ -81,9 +81,11 @@ test('Default off, per-metric switches, master off and no automatic replay', t =
     const h = harness(t), s = h.session;
     s.press('preview');
     assert.equal(h.starts + h.watches, 0);
+    s.press('master');
+    parked(h.add);
     s.press('coolant');
-    h.begin();
-    assert.deepEqual(h.read(), [['OIL','55°C']]);
+    s.press('preview');
+    assert.deepEqual(h.read().map(item => item.slice(0,2)), [['OIL','55°C']]);
     s.press('oil');
     assert.equal(h.drops, 1);
     s.press('preview');

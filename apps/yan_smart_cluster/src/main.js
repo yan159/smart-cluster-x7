@@ -5,7 +5,8 @@ const builders = require('oap-sdk/src/someip/someipBuilders');
 const Session = require('./session.js');
 const { clock } = require('./signals.js');
 
-const keys = ['master', 'status', 'park', 'preview', 'oil', 'coolant', 'atf'];
+const keys = ['master', 'status', 'park', 'preview', 'auto', 'warmup', 'oil', 'coolant', 'atf',
+    'oilLimit', 'coolantLimit', 'atfLimit', 'saved', 'reset'];
 function yes(v) { return v === true || v === 1 || v === 'true' || v === '1'; }
 
 class SmartCluster extends OnlineApp {
@@ -33,7 +34,7 @@ class SmartCluster extends OnlineApp {
         keys.forEach(name => {
             const component = ui.getByName(name);
             this.cells[name] = component;
-            if (name === 'status' || name === 'park') return;
+            if (name === 'status' || name === 'park' || name === 'saved') return;
             if (component.getId) ids[component.getId()] = name;
             component.on('action', () => this.pressX7(name));
         });

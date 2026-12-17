@@ -36,6 +36,34 @@
         <property id="2" value="1"/>
         <property id="3" value="3"/>
       </component>
+      <component id="18" type="button" widget="LT_Button_1Row">
+        <property id="2" value="1"/>
+        <property id="3" value="3"/>
+      </component>
+      <component id="19" type="button" widget="LT_Button_1Row">
+        <property id="2" value="1"/>
+        <property id="3" value="3"/>
+      </component>
+      <component id="20" type="button" widget="LT_Button_1Row">
+        <property id="2" value="1"/>
+        <property id="3" value="3"/>
+      </component>
+      <component id="21" type="button" widget="LT_Button_1Row">
+        <property id="2" value="1"/>
+        <property id="3" value="3"/>
+      </component>
+      <component id="22" type="button" widget="LT_Button_1Row">
+        <property id="2" value="1"/>
+        <property id="3" value="3"/>
+      </component>
+      <component id="23" type="label" widget="LT_Label_1Row">
+        <property id="2" value="1"/>
+        <property id="3" value="0"/>
+      </component>
+      <component id="24" type="button" widget="LT_Button_1Row">
+        <property id="2" value="1"/>
+        <property id="3" value="3"/>
+      </component>
     </layoutGroup>
   </container>
 </application>

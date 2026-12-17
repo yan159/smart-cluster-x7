@@ -1,0 +1,55 @@
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+
+const limits = { oil: 80, coolant: 85, atf: 60 };
+const defaults = { auto: false, warmup: true, oil: true, coolant: true, atf: true };
+const choices = {};
+
+function normalize(input) {
+    const p = Object.assign({}, defaults);
+    const source = input || {};
+    for (const key of Object.keys(defaults)) {
+        if (typeof source[key] === 'boolean') p[key] = source[key];
+    }
+    for (const key of Object.keys(limits)) {
+        const value = source[key+'Limit'];
+        p[key+'Limit'] = Number.isInteger(value) && value >= 30 && value <= 120 && value % 5 === 0
+            ? value : limits[key];
+    }
+    for (const key of Object.keys(choices)) {
+        p[key] = choices[key].includes(source[key]) ? source[key] : choices[key][0];
+    }
+    return p;
+}
+
+function next(p, key) {
+    if (typeof p[key] === 'boolean') p[key] = !p[key];
+    else if (choices[key]) {
+        const opts = choices[key];
+        p[key] = opts[(opts.indexOf(p[key])+1) % opts.length];
+    } else if (key.endsWith('Limit') && Number.isInteger(p[key])) {
+        p[key] = p[key] >= 120 ? 30 : p[key]+5;
+    }
+}
+
+// The OAP working directory belongs to this app. No vehicle values are stored.
+function storage(folder) {
+    const file = path.join(folder, 'x7-profile.json');
+    return {
+        load() {
+            try { return normalize(JSON.parse(fs.readFileSync(file, 'utf8'))); }
+            catch (_) { return normalize(); }
+        },
+        save(p) {
+            try {
+                fs.writeFileSync(file+'.tmp', JSON.stringify(normalize(p)), { mode: 0o600 });
+                fs.renameSync(file+'.tmp', file);
+                return true;
+            } catch (_) { return false; }
+        }
+    };
+}
+
+module.exports = { limits, normalize, next, storage };
