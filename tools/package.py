@@ -15,7 +15,7 @@ session = app/'src/session.js'
 code, n = re.subn(r"const version = '[0-9.]+';",f"const version = '{version}';",session.read_text())
 assert n == 1
 session.write_text(code)
-description = 'Проверка данных на стоянке, прогрев и переход на Maps on Cluster.'
+description = 'Город и трасса с независимым выбором БК 1 и БК 2, прогрев и Sport. iDrive 7.'
 rows = [
     ('master','Включить Smart Cluster'), ('status','Загрузка Smart Cluster ' + version),
     ('park','Подождите запуска меню'),
@@ -26,8 +26,8 @@ rows = [
     ('oilLimit','Порог масла'), ('coolantLimit','Порог антифриза'), ('atfLimit','Порог АКПП'),
     ('sport','Sport'), ('boost','Наддув'), ('power','Мощность'), ('torque','Момент'),
     ('units','Единицы мощности'), ('night','Затемнение ночью'),
-    ('base','Обычный вид'), ('city','Город'), ('speedSource','Источник скорости'), ('avg','Средняя скорость'), ('fuel','Расход БК 1'),
-    ('highway','Трасса'), ('range','Запас хода'), ('switching','Автопереход на трассу'),
+    ('base','Обычный вид'), ('city','Город'), ('cityCounter','Счетчик города'), ('speedSource','Источник скорости'), ('avg','Средняя скорость'), ('fuel','Расход БК 1'),
+    ('highway','Трасса'), ('highwayFuel','Расход на трассе'), ('range','Запас хода'), ('switching','Автопереход на трассу'),
     ('saved','Настройки'), ('reset','Сбросить настройки')
 ]
 

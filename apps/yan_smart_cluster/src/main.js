@@ -7,7 +7,7 @@ const { clock } = require('./signals.js');
 
 const keys = ['master', 'status', 'park', 'replaceMap', 'summary', 'health', 'layout', 'temperatures', 'oil', 'coolant', 'atf',
     'oilLimit', 'coolantLimit', 'atfLimit', 'sport', 'boost', 'power', 'torque', 'units', 'night',
-    'base', 'city', 'speedSource', 'avg', 'fuel', 'highway', 'range', 'switching', 'saved', 'reset'];
+    'base', 'city', 'cityCounter', 'speedSource', 'avg', 'fuel', 'highway', 'highwayFuel', 'range', 'switching', 'saved', 'reset'];
 function yes(v) { return v === true || v === 1 || v === 'true' || v === '1'; }
 
 class SmartCluster extends OnlineApp {

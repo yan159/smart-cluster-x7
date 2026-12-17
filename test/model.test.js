@@ -513,3 +513,51 @@ test('An older notification cannot revert a newer gear or re-enable the parked l
     r.receive('statusGearboxDrive',{statusActualStageDrive:'P'},10);
     assert.equal(r.read(12).ready,false);
 });
+
+test('City and highway keep independent counters and never silently substitute the other one', t => {
+    const h = rig(t);
+    const bc = {speedAverage1BC1:623,consumptionAverage1BC1:95,speedAverage2BC2:443,
+        consumptionAverage2BC2:112,statusUnitOfMeasurementSpeedBC:1,statusUnitOfMeasurementConsumptionBC:1};
+    h.add('statusBordcomputerAverage',bc);
+    h.add('statusRangeTankStatus',{range:512});
+    h.s.press('base');
+    h.s.press('city');
+    h.s.press('cityCounter');
+    assert.match(h.view.cityCounter,/БК 2/);
+    assert.match(h.view.fuel,/БК 2 +11.2/);
+    assert.deepEqual(h.read().map(x => x[1]),['44km/h','11.2L/100']);
+    h.s.press('highway');
+    h.s.press('base');
+    assert.deepEqual(h.read().map(x => x[1]),['512km']);
+    h.s.press('highwayFuel');
+    assert.deepEqual(h.read().map(x => x[1]),['9.5L/100','512km']);
+    assert.match(h.view.highwayFuel,/БК 1 +9.5/);
+    h.s.press('highwayFuel');
+    h.add('statusBordcomputerAverage',Object.assign({},bc,{consumptionAverage2BC2:65535}));
+    assert.deepEqual(h.read().map(x => x[1]),['512km']);
+    h.add('statusBordcomputerAverage',Object.assign({},bc,{statusUnitOfMeasurementConsumptionBC:2}));
+    assert.deepEqual(h.read().map(x => x[1]),['512km']);
+    h.add('statusBordcomputerAverage',bc);
+    h.wait(2400);
+    h.drive('P',0);
+    h.add('statusRangeTankStatus',{range:510});
+    h.wait(100);
+    assert.deepEqual(h.read().map(x => x[1]),['510km']);
+    h.s.press('reset');
+    assert.equal(h.s.p.cityCounter,'bc1');
+    assert.equal(h.s.p.highwayFuel,'off');
+});
+
+test('Automatic highway switch changes counter and returns to the selected city source', () => {
+    const m = new Model(), p = profile.normalize({enabled:true,base:'city',city:true,highway:true,
+        switching:true,avg:false,cityCounter:'bc2',highwayFuel:'bc1'});
+    const step = (sec,kmh) => {
+        const data = {gear:'D',kmh,fuel:8.5,fuel2:12.1,time:{kmh:sec*1000,trip:sec*1000}};
+        m.update(data,p);
+        return m.auto(data,p).map(x=>x[1]);
+    };
+    for(let i=0;i<120;i++) assert.deepEqual(step(i,95),['12.1L/100']);
+    assert.deepEqual(step(120,95),['8.5L/100']);
+    for(let i=121;i<=300;i++) assert.deepEqual(step(i,50),['8.5L/100']);
+    assert.deepEqual(step(301,50),['12.1L/100']);
+});

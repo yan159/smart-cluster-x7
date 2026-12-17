@@ -92,10 +92,14 @@ class Readings {
         const trip = get('statusBordcomputerAverage') || {};
         const tripSpeed = raw('statusBordcomputerAverage','speedAverage1BC1',3301);
         const tripFuel = raw('statusBordcomputerAverage','consumptionAverage1BC1',1000);
+        const speed2 = raw('statusBordcomputerAverage','speedAverage2BC2',3301);
+        const fuelRaw2 = raw('statusBordcomputerAverage','consumptionAverage2BC2',1000);
         const speedUnit = trip.statusUnitOfMeasurementSpeedBC;
         const fuelUnit = trip.statusUnitOfMeasurementConsumptionBC;
-        const avg = tripSpeed !== null && [1,'KM_S_H__KM'].includes(speedUnit) ? tripSpeed/10 : null;
-        const fuel = tripFuel !== null && [1,'VERBRAUCH_IN_L_S_100KM'].includes(fuelUnit) ? tripFuel/10 : null;
+        const kmhAverage = n => n !== null && [1,'KM_S_H__KM'].includes(speedUnit) ? n/10 : null;
+        const litresPer100 = n => n !== null && [1,'VERBRAUCH_IN_L_S_100KM'].includes(fuelUnit) ? n/10 : null;
+        const avg = kmhAverage(tripSpeed), avg2 = kmhAverage(speed2);
+        const fuel = litresPer100(tripFuel), fuel2 = litresPer100(fuelRaw2);
         const range = raw('statusRangeTankStatus','range',4095);
         const engineAt = this.samples.statusEngineTemperature;
         const boxAt = this.samples.basicDataSet;
@@ -107,7 +111,7 @@ class Readings {
                 torque: at('statusActualValueTorque2'),
                 power: Math.min(at('statusActualValueTorque2'),at('statusEngineSpeed2')),
                 boost: Math.min(at('statusSwitchDriveDynamicSport2'),at('statusNewCurrentUnitsStatusExt')) },
-            sport, hasMode, hasLight, power, torque, boost, night, avg, fuel, range,
+            sport, hasMode, hasLight, power, torque, boost, night, avg, avg2, fuel, fuel2, range,
             ready: park && kmh === 0,
             gear,
             kmh,

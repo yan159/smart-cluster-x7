@@ -57,21 +57,33 @@ class Model {
         } else this.speedSince = null;
     }
 
+    counter(data,source) {
+        if (source === 'bc1') return { avg:data.avg, fuel:data.fuel, name:'БК 1' };
+        if (source === 'bc2') return { avg:data.avg2, fuel:data.fuel2, name:'БК 2' };
+        return { avg:null, fuel:null, name:'Выкл' };
+    }
+
     normal(data,p) {
         const mode = this.road ? 'highway' : p.base;
         const items = [];
         const push = (key, text) => items.push([key,text,1,mode,p.night && data.night,'top']);
+        const fuel = source => {
+            const value = this.counter(data,source).fuel;
+            if (data.time.trip >= this.since && Number.isFinite(value)) push('FUEL', value.toFixed(1)+'L/100');
+        };
         if (mode === 'city' && p.city) {
             const local = p.speedSource === 'drive';
-            const speed = local ? this.trip.average() : data.avg;
+            const speed = local ? this.trip.average() : this.counter(data,p.cityCounter).avg;
             const fresh = (local ? data.time.kmh : data.time.trip) >= this.since;
             if (p.avg && fresh && Number.isFinite(speed) && (!local || (data.gear === 'D' && !this.trip.partial))) {
                 push('SPEED', Math.round(speed)+'km/h');
             }
-            if (p.fuel && data.time.trip >= this.since && Number.isFinite(data.fuel)) push('FUEL', data.fuel.toFixed(1)+'L/100');
+            if (p.fuel) fuel(p.cityCounter);
         }
-        if (mode === 'highway' && p.highway && data.time.range >= this.since &&
-            p.range && Number.isFinite(data.range)) push('RANGE', data.range+'km');
+        if (mode === 'highway' && p.highway) {
+            fuel(p.highwayFuel);
+            if (data.time.range >= this.since && p.range && Number.isFinite(data.range)) push('RANGE', data.range+'km');
+        }
         return items;
     }
 

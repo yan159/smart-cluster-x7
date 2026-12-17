@@ -5,7 +5,7 @@ const render = require('./render.js');
 const profile = require('./profile.js');
 const Model = require('./model.js');
 const health = require('./health.js');
-const version = '0.9.1';
+const version = '0.9.2';
 
 const labels = { oil: 'Масло двигателя', coolant: 'Антифриз', atf: 'Масло АКПП' };
 const on = flag => flag ? 'Вкл' : 'Выкл';
@@ -197,6 +197,8 @@ class Session {
             } else status = this.note || 'Ожидание карты';
         }
         if (this.saveFailed) status = 'Не удалось сохранить настройки';
+        const city = this.model.counter(data,this.p.cityCounter);
+        const highway = this.model.counter(data,this.p.highwayFuel);
         const view = {
             master: this.stopWatch ? 'Выключить Smart Cluster' : 'Включить Smart Cluster',
             status,
@@ -205,7 +207,10 @@ class Session {
             health: health.describe(this.healthPage,data,now,version),
             summary: this.summaryOpen ? this.model.trip.summary() : 'Сводка поездки в D' +
                 (data.ready ? '' : '    доступна в P'),
-            speedSource: 'Средняя скорость    ' + (this.p.speedSource === 'drive' ? 'За поездку в D' : 'БК 1'),
+            cityCounter: 'Счетчик города    ' + city.name,
+            highwayFuel: 'Расход на трассе    ' + highway.name + (this.stopWatch && this.p.highwayFuel !== 'off'
+                ? Number.isFinite(highway.fuel) ? '    '+highway.fuel.toFixed(1)+' л/100 км' : '    нет данных' : ''),
+            speedSource: 'Средняя скорость    ' + (this.p.speedSource === 'drive' ? 'За поездку в D' : city.name),
             layout: 'Расположение    ' + ({top: 'Сверху',left: 'Слева',corners: 'По углам'})[this.p.layout],
             temperatures: 'Температуры    ' + ({always:'Всегда',warmup:'До прогрева',off:'Выкл'})[this.p.temperatures],
             units: 'Мощность    ' + (this.p.units === 'PS' ? 'л.с.' : 'кВт'),
@@ -223,9 +228,10 @@ class Session {
             view[k] = labels[k] + '    ' + (!this.p[k] ? 'Выкл' : this.stopWatch ? value : 'Вкл');
             view[k+'Limit'] = labels[k] + '    порог ' + this.p[k+'Limit'] + ' °C';
         }
-        const trip = {avg:['Средняя БК 1',' км/ч'],fuel:['Расход БК 1',' л/100 км'],range:['Запас хода',' км']};
+        const trip = {avg:['Средняя '+city.name,' км/ч',city.avg],fuel:['Расход '+city.name,' л/100 км',city.fuel],
+            range:['Запас хода',' км',data.range]};
         for (const k of Object.keys(trip)) {
-            const value = Number.isFinite(data[k]) ? data[k]+trip[k][1] : 'нет данных';
+            const value = Number.isFinite(trip[k][2]) ? trip[k][2]+trip[k][1] : 'нет данных';
             view[k] = trip[k][0]+'    '+(!this.p[k] ? 'Выкл' : this.stopWatch ? value : 'Вкл');
         }
         if (this.p.speedSource === 'drive') {

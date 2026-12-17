@@ -61,7 +61,7 @@
           "rows": [
             {
               "Text": {
-                "value": "Загрузка Smart Cluster 0.9.1",
+                "value": "Загрузка Smart Cluster 0.9.2",
                 "type": "Text"
               }
             }
@@ -509,6 +509,28 @@
         },
         "33": {
           "type": "button",
+          "name": "cityCounter",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Счетчик города",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "34": {
+          "type": "button",
           "name": "speedSource",
           "properties": {
             "Visible": {
@@ -529,7 +551,7 @@
             }
           ]
         },
-        "34": {
+        "35": {
           "type": "button",
           "name": "avg",
           "properties": {
@@ -551,7 +573,7 @@
             }
           ]
         },
-        "35": {
+        "36": {
           "type": "button",
           "name": "fuel",
           "properties": {
@@ -573,7 +595,7 @@
             }
           ]
         },
-        "36": {
+        "37": {
           "type": "button",
           "name": "highway",
           "properties": {
@@ -595,7 +617,29 @@
             }
           ]
         },
-        "37": {
+        "38": {
+          "type": "button",
+          "name": "highwayFuel",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Расход на трассе",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "39": {
           "type": "button",
           "name": "range",
           "properties": {
@@ -617,7 +661,7 @@
             }
           ]
         },
-        "38": {
+        "40": {
           "type": "button",
           "name": "switching",
           "properties": {
@@ -639,7 +683,7 @@
             }
           ]
         },
-        "39": {
+        "41": {
           "type": "label",
           "name": "saved",
           "properties": {
@@ -661,7 +705,7 @@
             }
           ]
         },
-        "40": {
+        "42": {
           "type": "button",
           "name": "reset",
           "properties": {
