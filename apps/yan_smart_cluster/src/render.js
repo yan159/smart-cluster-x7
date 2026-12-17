@@ -6,22 +6,45 @@ const strip = require('./strip.js');
 const SOCKET = '/dev/shm/cluster-render/render.sock';
 const APP = 'yan_smart_cluster';
 
-function inspect(text) {
+// Idle is a renderer state. The separate slot table tells us if BMW is using the display.
+function scene(text, ownCenter, seenMap) {
     const lines = String(text).split('\n');
-    if (!lines.some(l => /^target map: slot \S+ scene \S+ 1088x480: shown\b/.test(l))) {
-        return 'Карта 1088x480 не показана';
-    }
-    let feeds = 0;
-    for (const line of lines) {
-        if (!/^layer /.test(line) || !/ on map,/.test(line)) continue;
-        if (/^layer \d+ image of yan_smart_cluster on map, overlay z 0: shown$/.test(line)) continue;
-        if (/^layer \d+ video of waze-on-cluster on map, content z -?\d+(, guide_hold 0)?(, yield 0)?: shown$/.test(line)) {
-            feeds++;
-        } else if (!/: hidden\b/.test(line)) {
-            return 'Карта занята. Остановите маршрут';
+    const targets = lines.filter(l => l.startsWith('target map:'));
+    const target = targets.length === 1 &&
+        /^target map: slot 0x100 scene (0x[0-9a-f]+) 1088x480: (.+)$/.exec(targets[0]);
+    const layers = lines.filter(l => /^layer .* on map,/.test(l));
+    const video = l => /^layer \d+ video of waze-on-cluster on map, content z -?\d+(, guide_hold 0)?(, yield 0)?: shown$/.test(l);
+    const feeds = layers.filter(video).length;
+    const blocked = reason => ({ reason, seen:feeds > 0 });
+    if (!target) return blocked('Карта 1088x480 не показана');
+    const shown = /^shown( \((us|ours)\))?(;|$)/.test(target[2]);
+    let ambient = false;
+    for (const l of layers) {
+        if (video(l) || /: hidden\b/.test(l)) continue;
+        if (ownCenter && /^layer \d+ image of yan_smart_cluster on map, ambient z 0, guide_hold 0: (shown|waiting|stalled)\b/.test(l)) {
+            ambient = true;
+            continue;
         }
+        if (feeds && /^layer \d+ image of yan_smart_cluster on map, overlay z 0: shown$/.test(l)) continue;
+        return blocked('Карта занята. Ожидание');
     }
-    return feeds === 1 ? '' : 'Откройте Maps on Cluster';
+    if (lines.some(l => /^slot 0x111 .* map [12]\b/.test(l))) return blocked('Сообщение BMW');
+    if (feeds === 1 && shown) return { mode:'map', seen:true };
+    if (feeds || seenMap) return blocked('Ожидание Maps on Cluster');
+    if (lines.some(l => /^slot 0x10[35] .* map [12]\b/.test(l))) return blocked('Подсказка BMW');
+    const slots = lines.filter(l => l.startsWith('slot 0x100 '));
+    const slot = slots.length === 1 && /^slot 0x100 status ([12]): (.+)$/.exec(slots[0]);
+    if (!slot || !slot[2].split(', ').every(row => {
+        const m = /^(0x[0-9a-f]+) class \d+ map ([0-3])$/.exec(row);
+        return m && (m[2] === '0' || m[2] === '3' || (ownCenter && m[1] === target[1]));
+    })) return blocked('Область карты недоступна');
+    if (slot[1] === '1' && /^idle(;|$)/.test(target[2])) return { mode:'center' };
+    if (ownCenter && ambient && (shown || /^acquiring\b/.test(target[2]))) return { mode:'center' };
+    return blocked('Ожидание свободной области карты');
+}
+
+function inspect(text) {
+    return scene(text, false, true).reason || '';
 }
 
 function send(socket, type, body) {
@@ -32,11 +55,11 @@ function send(socket, type, body) {
 }
 
 // One connection owns all cards in the current view. A closed connection removes them together.
-function start(getRows, stop, shown, path) {
+function start(getRows, stop, shown, path, session) {
     const socket = net.createConnection(path || SOCKET);
     let closed = false, hello = false, pending = false;
     const active = new Map();
-    let nextRef = 1;
+    let nextRef = 1, mode = null, seenMap = !!(session && session.seen);
     let chunk = Buffer.alloc(0), sequence = 0, timeout, poll;
     function close() {
         if (closed) return;
@@ -66,12 +89,17 @@ function start(getRows, stop, shown, path) {
         json({ op: 'status' });
     }
     function refresh(text) {
-        const reason = inspect(text);
-        if (reason) return fail(reason);
-        const items = getRows();
+        const state = scene(text, mode === 'center', seenMap);
+        if (state.seen && !seenMap) {
+            seenMap = true;
+            if (session) session.onMap();
+        }
+        if (state.reason) return fail(state.reason);
+        mode = state.mode;
+        const items = getRows(mode);
         if (closed || !items.length) return fail('Нет свежих данных');
-        const boxes = strip.layout(items);
-        const geometry = b => [b.x, b.y, b.w].join(',');
+        const boxes = strip.layout(items, mode);
+        const geometry = b => [mode, b.x, b.y, b.w, b.h].join(',');
         for (const [ref, l] of active) {
             if (!boxes.some(b => geometry(b) === l.geometry)) {
                 clearTimeout(l.ack);
@@ -85,17 +113,17 @@ function start(getRows, stop, shown, path) {
                 const ref = nextRef++;
                 l = { ref, geometry: geometry(box), confirmed:false };
                 active.set(ref,l);
-                json({ op:'layer', ref, target:'map', kind:'image', class:'overlay',
-                    x:box.x, y:box.y, w:box.w, h:strip.height, iw:box.w, ih:strip.height,
-                    fps:2, z:0, contend:0, exclusive:0, yield:1, guide_hold:1 });
-                l.ack = setTimeout(() => fail('Нет подтверждения показа'),2000);
+                json({ op:'layer', ref, target:'map', kind:'image', class:mode === 'center' ? 'ambient' : 'overlay',
+                    x:box.x, y:box.y, w:box.w, h:box.h || strip.height, iw:box.w, ih:box.h || strip.height,
+                    fps:2, z:0, contend:0, exclusive:0, yield:1, guide_hold:mode === 'center' ? 0 : 1 });
+                l.ack = setTimeout(() => fail('Нет подтверждения показа'),mode === 'center' ? 4500 : 2000);
             }
             const key = JSON.stringify(box.items);
             if (key === l.previous) continue;
             const frame = Buffer.alloc(14);
             frame.writeUInt32LE(l.ref, 0);
             frame.writeUInt32LE(++sequence, 4);
-            send(socket, 'F', Buffer.concat([frame,strip.draw(box.items, box.w)]));
+            send(socket, 'F', Buffer.concat([frame,strip.draw(box.items, box.w, box.h)]));
             l.previous = key;
         }
     }
@@ -112,14 +140,17 @@ function start(getRows, stop, shown, path) {
             pending = false;
             clearTimeout(timeout);
             refresh(ev.text);
-        } else if (ev.ev === 'target' && ev.target === 'map' && ev.state !== 'shown') {
-            fail('Карта скрыта');
+        } else if (ev.ev === 'target' && ev.target === 'map') {
+            if (ev.holder && !['us','none','ours'].includes(ev.holder)) return fail('Карта занята');
+            if (ev.state === 'idle' && !mode) return;
+            if (ev.state === 'acquiring' && mode !== 'map') return;
+            if (ev.state !== 'shown') fail('Карта скрыта');
         } else if (ev.ev === 'layer' && active.has(ev.ref)) {
             const l = active.get(ev.ref);
             if (ev.state === 'shown') {
                 clearTimeout(l.ack);
                 l.confirmed = true;
-                if (Array.from(active.values()).every(v => v.confirmed)) shown();
+                if (Array.from(active.values()).every(v => v.confirmed)) shown(mode);
             } else if (l.confirmed || (ev.state !== 'waiting' && ev.state !== 'stalled')) {
                 fail('Показ прерван');
             }
@@ -150,4 +181,4 @@ function start(getRows, stop, shown, path) {
     socket.on('close', () => fail('Связь с картой потеряна'));
     return close;
 }
-module.exports = { start, inspect };
+module.exports = { start, inspect, scene };

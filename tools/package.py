@@ -9,7 +9,7 @@ app = root / 'apps/yan_smart_cluster'
 package = app / 'package'
 ui = package / 'rhmiData/uiDescriptions/ID7'
 version = sys.argv[1]
-description = 'Прогрев, Sport, город и трасса на карте Maps on Cluster. iDrive 7.'
+description = 'Крупные температуры до карты, затем виджеты Maps on Cluster. iDrive 7.'
 rows = [
     ('master','Включить Smart Cluster'), ('status','Виджеты выключены'),
     ('park','Настройки доступны на стоянке'),

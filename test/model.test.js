@@ -16,7 +16,8 @@ function rig(t) {
     h.s = new Session({}, view => { h.view = view; }, {
         now: () => time,
         watch: (_, cb) => { receive = cb; h.watches++; return () => { h.watches--; }; },
-        start: (read, fail, shown) => {
+        start: (read, fail, shown, path, session) => {
+            h.session = session;
             h.opens++;
             h.read = read;
             h.fail = fail;
@@ -275,4 +276,34 @@ test('Migrate only an explicitly enabled automatic profile. Preserve OFF and cho
     assert.equal(profile.normalize({warmup:false}).temperatures,'off');
     assert.equal(profile.normalize({}).temperatures,'always');
     assert.equal(profile.normalize({enabled:'true'}).enabled,false);
+});
+
+test('Start view follows fresh temperatures only and the first map survives reconnects', t => {
+    const h = rig(t);
+    h.temps(60,61);
+    const first = h.session;
+    assert.equal(first.seen,false);
+    assert.deepEqual(h.read('center').map(r => r[1]),['60°C','61°C']);
+    h.shown('center');
+    h.wait(200);
+    assert.match(h.view.status,/центру/);
+    h.drive('R',0);
+    assert.equal(h.s.stopLayer,null);
+    h.drive('P',0);
+    first.onMap();
+    assert.equal(h.s.mapSeen,false);
+    h.session.onMap();
+    assert.deepEqual(h.read('center'),[]);
+    h.shown('map');
+    h.fail('lost');
+    h.wait(4100);
+    h.drive('P',0);
+    assert.equal(h.s.stopLayer,null);
+    h.temps(70,71);
+    assert.equal(h.session.seen,true);
+    assert.deepEqual(h.read('center'),[]);
+    assert.equal(h.read('map')[0][1],'70°C');
+    h.s.press('master');
+    assert.deepEqual(h.read('map'),[]);
+    assert.equal(h.watches,0);
 });

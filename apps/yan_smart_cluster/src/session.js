@@ -25,6 +25,7 @@ class Session {
         this.retryAt = 0;
         this.generation = 0;
         this.watchId = 0;
+        this.mapSeen = false;
     }
 
     resume() {
@@ -97,8 +98,11 @@ class Session {
         this.check();
     }
 
-    items(data) {
-        return this.stopWatch ? this.model.auto(data, this.p) : [];
+    items(data, mode) {
+        if (!this.stopWatch) return [];
+        if (mode !== 'center') return this.model.auto(data, this.p);
+        if (this.mapSeen || !(data.ready || (data.gear === 'D' && Number.isFinite(data.kmh)))) return [];
+        return this.model.temperatures(data, this.p, this.p.temperatures === 'always');
     }
 
     start() {
@@ -111,18 +115,27 @@ class Session {
             this.retryAt = this.model.since + 4000;
         };
         try {
-            this.stopLayer = this.service.start(() => {
+            this.stopLayer = this.service.start(mode => {
                 if (this.generation !== token) return [];
                 const t = this.service.now();
-                return this.items(this.values.read(t));
-            }, fail, () => { if (this.generation === token) this.shown = true; });
+                return this.items(this.values.read(t), mode);
+            }, fail, mode => {
+                if (this.generation === token) this.shown = mode || 'map';
+            }, undefined, {
+                seen:this.mapSeen,
+                onMap:() => {
+                    if (this.generation !== token) return;
+                    this.mapSeen = true;
+                    this.shown = false;
+                }
+            });
         } catch (_) { fail('Нет связи с картой'); }
     }
 
     check(deferPaint) {
         const now = this.service.now(), data = this.values.read(now);
         this.model.update(data, this.p);
-        const items = this.items(data);
+        const items = this.items(data, this.shown);
         if (this.stopLayer && !items.length) this.stop('');
         if (!this.stopLayer && items.length && now >= this.retryAt) this.start();
         if (this.lastPaint !== undefined && now - this.lastPaint < 180 && deferPaint) return;
@@ -136,7 +149,7 @@ class Session {
             else if (!first) status = 'Включено. Нет активных показателей';
             else if (this.shown) {
                 const scene = ({sport:'Sport',city:'Город',highway:'Трасса'})[first[3]] || 'Температуры';
-                status = 'На карте    ' + scene;
+                status = this.shown === 'center' ? 'По центру    Температуры' : 'На карте    ' + scene;
             } else status = this.note || 'Ожидание карты';
         }
         if (this.saveFailed) status = 'Не удалось сохранить настройки';

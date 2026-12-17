@@ -220,18 +220,51 @@ function packet(data) {
     return Buffer.concat([hdr, body]);
 }
 
-for (const mode of ['ok', 'corners', 'id8', 'wrong size', 'bad length']) {
+const idle = map.replace('shown (ours)','idle') + 'slot 0x100 status 1: 0x0 class 0 map 0\n';
+const center = map + 'slot 0x100 status 2: 0x10004f0 class 0 map 1\n' +
+    'layer 8 image of yan_smart_cluster on map, ambient z 0, guide_hold 0: shown\n';
+
+test('Only an explicitly free ID7 slot allows first display. Never reclaim after a map', () => {
+    assert.equal(render.scene(idle,false,false).mode,'center');
+    assert.equal(render.scene(center,true,false).mode,'center');
+    assert.equal(render.scene(center.replace('shown (ours)','acquiring').replace(': shown',': waiting - load'),true,false).mode,'center');
+    assert.equal(render.scene(center+video,true,false).mode,'map');
+    assert.equal(render.scene(center+video+turn,true,false).seen,true);
+    assert.ok(render.scene(idle,false,true).reason);
+    for (const busy of [idle.split('\n')[0],center, idle.replace('status 1','status 0'),
+        idle.replace('status 1','status 2'),idle.replace('map 0','map 1'),idle + turn,
+        idle + video.replace('shown','stalled'), idle.replace('idle','idle (stock)'),
+        idle.replace('idle','idle refused: busy'), idle + 'slot 0x105 status 2: 0x1 class 0 map 1',
+        idle + 'slot 0x111 status 2: 0xaa class 0 map 1']) {
+        assert.ok(render.scene(busy,false,false).reason, busy);
+    }
+});
+
+test('Large cards center as a group with one to three live sensors', () => {
+    for (const n of [1,2,3]) {
+        const rows = ['OIL','H2O','ATF'].slice(0,n).map(k => [k,'-48°C',0,'warm',false,'left']);
+        const [b] = strip.layout(rows,'center');
+        assert.deepEqual([b.x+b.w/2,b.y+b.h/2],[544,240]);
+        const frame = strip.draw(rows,b.w,b.h);
+        assert.equal(frame.length,n*200*120*4);
+        assert.ok(frame.some(v => v>0));
+    }
+});
+
+for (const mode of ['handoff','ok', 'corners', 'id8', 'wrong size', 'bad length']) {
     test('Unix socket, fragmented renderer events: ' + mode, { timeout: 4000 }, async t => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(),'x7-'));
         const file = path.join(dir,'r.sock');
         const server = net.createServer();
         server.listen(file);
         await once(server, 'listening');
-        let result, confirmed = false;
+        let result, confirmed = false, latched = 0;
+        const modes = [];
         const ended = new Promise(r => { result = r; });
         const rows = mode === 'corners' ? ['OIL','H2O','ATF'].map(k => [k,'55°C',0.6,'warm',false,'corners']) :
             [['OIL','55°C']];
-        const close = render.start(() => rows, result, () => { confirmed = true; }, file);
+        const close = render.start(() => rows, result, view => { confirmed = true; modes.push(view); }, file,
+            {seen:false,onMap:() => latched++});
         const [socket] = await once(server,'connection');
         t.after(() => {
             close();
@@ -255,14 +288,34 @@ for (const mode of ['ok', 'corners', 'id8', 'wrong size', 'bad length']) {
                     if (mode === 'bad length') socket.write(Buffer.alloc(4,255));
                     else {
                         socket.write(hello.slice(0,2));
-                        setImmediate(() => socket.write(hello.slice(2)));
+                        setImmediate(() => {
+                            socket.write(hello.slice(2));
+                            if (mode === 'handoff') socket.write(packet({ev:'target',target:'map',state:'idle',holder:'none'}));
+                        });
                     }
                 }
-                if (msg.op === 'status') socket.write(packet({ev:'status',text: map + video + (confirmed ? turn : '')}));
+                if (msg.op === 'status') {
+                    const text = mode === 'handoff' ? [idle,center+video,idle][modes.length] :
+                        map + video + (confirmed ? turn : '');
+                    socket.write(packet({ev:'status',text}));
+                }
                 if (msg.op === 'frame') socket.write(Buffer.concat(['stalled','shown'].map(state => packet({ev:'layer',ref:msg.data.readUInt32LE(0),state}))));
             }
         });
         const reason = await ended;
+        if (mode === 'handoff') {
+            assert.deepEqual(modes,['center','map']);
+            assert.equal(latched,1);
+            assert.match(reason,/Maps on Cluster/);
+            assert.deepEqual(seen.map(m => m.op),['hello','status','layer','frame','status','drop','layer','frame','status']);
+            const layers = seen.filter(m => m.op === 'layer');
+            assert.deepEqual(layers.map(l => [l.class,l.guide_hold,l.x,l.y,l.w,l.h]),
+                [['ambient',0,444,180,200,120],['overlay',1,322,24,444,42]]);
+            assert.ok(layers.every(l => !l.contend && !l.exclusive && l.yield && l.target === 'map'));
+            assert.equal(seen[3].data.length,14+200*120*4);
+            assert.equal(seen[5].ref,layers[0].ref);
+            return;
+        }
         if (mode === 'corners') {
             assert.equal(confirmed,true);
             assert.match(reason,/занята/);

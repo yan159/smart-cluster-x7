@@ -9,7 +9,11 @@ function rows(data, enabled) {
         .map(k => [names[k], String(data[k]) + '°C']);
 }
 
-function layout(items) {
+function layout(items, view) {
+    if (view === 'center') {
+        const w = 200 * items.length;
+        return [{ x:(1088-w)/2, y:180, w, h:120, items }];
+    }
     const mode = items[0][5] || 'top';
     if (mode === 'top') return [{ x:322, y:24, w:width, items }];
     const pos = mode === 'left' ? [[284,112],[284,164],[284,216]] :
@@ -21,7 +25,10 @@ function layout(items) {
     });
 }
 
-function draw(items, size) {
+function draw(items, size, boxHeight) {
+    const large = boxHeight === 120;
+    const height = large ? 120 : 42;
+    const step = large ? 200 : 148;
     const width = size || 444;
     const rgba = Buffer.alloc(width * height * 4);
     function mask(key, x, y, ink) {
@@ -38,9 +45,10 @@ function draw(items, size) {
                     rgba[off+3] = Math.max(rgba[off+3], a);
                 } else {
                     const edge = Math.max(0, a - 190);
-                    rgba[off] = 17 - row / 4 + edge * 0.82;
-                    rgba[off+1] = 35 - row / 2 + edge * 0.94;
-                    rgba[off+2] = 51 - row / 2 + edge * 1.12;
+                    const shade = 40 * row / h;
+                    rgba[off] = 17 - shade / 4 + edge * 0.82;
+                    rgba[off+1] = 35 - shade / 2 + edge * 0.94;
+                    rgba[off+2] = 51 - shade / 2 + edge * 1.12;
                     rgba[off+3] = Math.min(232, Math.round(a * 1.15));
                 }
             }
@@ -54,21 +62,28 @@ function draw(items, size) {
         const white = tone([250,252,255]), silver = tone([214,230,244]);
         const accent = tone(style === 'sport' ? [255,74,55] :
             style === 'done' ? [75,229,159] : [51,204,255]);
-        mask('card', x+2, 1);
-        mask(key, x+12, 5, white);
+        if (large) {
+            mask('big', x+5, 1);
+            mask('big'+key, x+79, 6, accent);
+        } else {
+            mask('card', x+2, 1);
+            mask(key, x+12, 5, white);
+        }
         const parts = /^(-?[0-9.]+)(.*)$/.exec(label);
-        const digits = Array.from(parts[1], c => '29'+c);
-        const unit = Array.from(parts[2], c => '18'+c);
+        const digits = Array.from(parts[1], c => (large ? '54' : '29')+c);
+        const unit = Array.from(parts[2], c => (large ? '26' : '18')+c);
         const len = digits.concat(unit).reduce((n,k) => n + index[k][1], 0) + 4;
-        let cursor = x + 46 + Math.floor((94-len)/2);
-        for (const k of digits) cursor += mask(k, cursor, 3, white);
+        const baseline = large ? 44 : 3;
+        let cursor = x + (large ? Math.floor((200-len)/2) : 46 + Math.floor((94-len)/2));
+        for (const k of digits) cursor += mask(k, cursor, baseline, white);
         cursor += 4;
-        for (const k of unit) cursor += mask(k, cursor, 3, silver);
-        const end = Math.max(0, Math.min(1, level === undefined ? 1 : level)) * 114;
-        for (let i = 0; i < 114; i++) {
+        for (const k of unit) cursor += mask(k, cursor, baseline, silver);
+        const track = large ? 150 : 114;
+        const end = Math.max(0, Math.min(1, level === undefined ? 1 : level)) * track;
+        for (let i = 0; i < track; i++) {
             const color = i < end ? accent : [50,69,84];
-            for (const y of [34,35]) {
-                const off = (y * width + x + 17 + i) * 4;
+            for (const y of (large ? [103,104,105,106] : [34,35])) {
+                const off = (y * width + x + (large ? 25 : 17) + i) * 4;
                 rgba[off] = color[0];
                 rgba[off+1] = color[1];
                 rgba[off+2] = color[2];
@@ -76,7 +91,7 @@ function draw(items, size) {
             }
         }
     }
-    items.forEach((item, i) => drawCard(item, (width - 148 * items.length) / 2 + i * 148));
+    items.forEach((item, i) => drawCard(item, (width - step * items.length) / 2 + i * step));
     return rgba;
 }
 
