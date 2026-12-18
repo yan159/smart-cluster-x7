@@ -206,27 +206,35 @@ class Model {
 
     sport(data, p) {
         const items = [];
+        const perf=p.sportLook.theme==='M Performance' && p.sportView!=='dynamics';
         const metric = (name, value, unit, decimals, scale) => {
             if (p[name] && Number.isFinite(value) && data.time[name] >= this.since) {
                 items.push([name.toUpperCase(), value.toFixed(decimals)+unit,
                     value/scale, 'sport', p.night && data.night, 'corners']);
+            } else if (perf && p[name]) {
+                items.push([name.toUpperCase(), '-'+unit, null, 'sport', p.night && data.night, 'corners']);
             }
         };
         metric('boost', data.boost, 'bar', 2, 2.54);
         const ps = p.units === 'PS';
-        metric('power', data.power === null ? null : data.power / (ps ? 0.73549875 : 1),
+        const overrun=perf && data.overrun;
+        const synced=Number.isFinite(data.rpm) && Math.abs(data.time.torque-data.time.rpm)<=800;
+        const power=perf && synced && (overrun || (data.rpm===0 && data.torque===0)) ? 0 : data.power;
+        metric('power', power === null ? null : power / (ps ? 0.73549875 : 1),
             p.units, 0, ps ? 400 : 294);
-        if (p.graph && this.trip.curve.length) {
+        if (!perf && p.graph && this.trip.curve.length) {
             const card = items.find(item => item[0] === 'POWER');
             if (card) card[6] = { graph:this.trip.graph(data.time.kmh) };
         }
-        metric('torque', data.torque, 'Nm', 0, 760);
+        metric('torque', overrun ? 0 : data.torque, 'Nm', 0, 760);
         return items;
     }
 
     sportCards(data,p) {
         const standard = this.sport(data,p);
-        if (p.sportView === 'standard' || !p.sportView) return standard;
+        const perf=p.sportLook.theme==='M Performance' && p.sportView!=='dynamics';
+        if (!perf && (p.sportView === 'standard' || !p.sportView)) return standard;
+        if (perf && !standard.length && p.sportView==='standard') return [];
         const rows = [];
         const add = (key,label,scale) => rows.push([key,label,scale,'sport',p.night && data.night,'corners']);
         if (p.sportView === 'dynamics') {
@@ -234,6 +242,7 @@ class Model {
             if (data.gearNumber && data.time.gearNumber >= this.since) add('GEAR',String(data.gearNumber),null);
         } else {
             for (const item of standard) {
+                if (p.sportView!=='pro') { rows.push(item); continue; }
                 const key = item[0].toLowerCase();
                 const peak = this.trip.peaks[key];
                 item[6] = Object.assign({},item[6],{pro:true});
@@ -245,7 +254,7 @@ class Model {
             (!Number.isFinite(data.now) || data.now-data.time.kmh <= 1200)) {
             const g = this.trip.acceleration;
             add('LONG',g.toFixed(2)+'g',g);
-        }
+        } else if (perf) add('LONG','-g',null);
         return rows;
     }
 

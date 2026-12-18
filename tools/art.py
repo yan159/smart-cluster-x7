@@ -83,6 +83,11 @@ def icon(key):
         line((3,8),(10,8),(10,5),(17,5),(17,8),(26,8),(26,24),(3,24),(3,8))
         line((4,16),(8,14),(13,16),(18,14),(23,16),(26,15))
         line((9,20),(20,20))
+    if key == 'startIcon':
+        d.arc((2*S,2*S,28*S,28*S),42,321,255,round(1.8*S))
+        line((25,2),(25,8),(19,8))
+        line((9,22),(15,8),(21,22))
+        line((11,18),(19,18))
     if key == 'FUEL':
         line((3,26),(20,26))
         line((6,26),(6,5),(18,5),(18,26))
@@ -158,12 +163,30 @@ caption('tripStop','AUTO STOP',16)
 caption('tripDistance','km',17)
 caption('tripSpeed','km/h',17)
 caption('tripPark','P',20)
+icon('startIcon')
+for name,w,h in [('Wide',444,46),('Compact',232,54)]:
+    img=Image.new('L',(w*S,h*S))
+    d=ImageDraw.Draw(img)
+    d.rounded_rectangle((0,0,w*S-1,h*S-1),5*S,fill=190)
+    save('line'+name,img)
+    img=Image.new('L',(w*S,h*S))
+    d=ImageDraw.Draw(img)
+    mid=w//2
+    notch=70 if w>300 else 45
+    edge=15 if w>300 else 7
+    outline=[(0,4),(mid-notch-8,4),(mid-notch,0),(mid+notch,0),(mid+notch+8,4),(w,4),
+             (w-edge,h-4),(mid+notch, h-4),(mid+notch-8,h),(mid-notch+8,h),(mid-notch,h-4),(edge,h-4)]
+    pts=[(x*S,y*S) for x,y in outline]
+    d.polygon(pts,fill=190)
+    d.line(pts+[pts[0]],fill=255,width=S*2)
+    save('wings'+name,img)
 wedge('flowWide',444,46)
 wedge('flowCompact',232,54)
 caption('per100','L/100 km',16)
 caption('hourly','L/h',16)
 caption('mean','Ø',21)
 caption('stopA','AUTO',17)
+caption('stopEst','EST',17)
 caption('stopS','s',17)
 caption('stopML','ml',17)
 caption('stopPlus','+',21)

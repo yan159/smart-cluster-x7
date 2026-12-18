@@ -13,7 +13,9 @@ function clean(row) {
         if (Number.isFinite(n) && n >= (key === 'oil' ? -48 : 0) && n <= 2000) peaks[key] = n;
     }
     const warm = Number.isSafeInteger(row.warm) && row.warm > 0 && row.warm < 86400000 ? row.warm : null;
-    return {km:row.km,elapsed:row.elapsed,partial:!!row.partial,peaks,warm};
+    const result={km:row.km,elapsed:row.elapsed,partial:!!row.partial,peaks,warm};
+    if (Number.isFinite(row.stopNetMl) && Math.abs(row.stopNetMl)<=1e9) result.stopNetMl=row.stopNetMl;
+    return result;
 }
 
 function storage(dir) {

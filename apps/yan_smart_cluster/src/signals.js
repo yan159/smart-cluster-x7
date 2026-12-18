@@ -129,6 +129,8 @@ class Readings {
                 torque: at('statusActualValueTorque2'),
                 power: Math.min(at('statusActualValueTorque2'),at('statusEngineSpeed2')),
                 boost: Math.min(at('statusSwitchDriveDynamicSport2'),at('statusNewCurrentUnitsStatusExt')) },
+            // A negative crankshaft torque represents no positive drive torque.
+            overrun:tr!==null && tr<2047,
             sport, hasMode, hasLight, power, torque, boost, night, avg, avg2, fuel, fuel2, range, tank,
             ready: park && kmh === 0,
             gear, gearNumber, msa, rpm:engineRpm, odometer, now,

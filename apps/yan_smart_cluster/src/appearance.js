@@ -11,7 +11,7 @@ const controls = ['editLook','theme','size','opacity','widget','position','reset
 const widgetKeys = Object.keys(fields);
 const slots = ['Авто','Вверху слева','Вверху по центру','Вверху справа','Внизу слева','Внизу справа','Слева'];
 const sizes = [148,172,124];
-const themes = ['Classic','BMW M','Minimal','M Sport'];
+const themes = ['Classic','BMW M','Minimal','M Sport','M Performance'];
 const opacity = [100,80,60];
 
 function normalize(input, sport) {
@@ -40,6 +40,11 @@ class Editor {
         this.widget = 'OIL';
     }
 
+    fixed(p) {
+        return p[this.profile].theme==='M Performance' && (groups[0].includes(this.widget) ||
+            (this.profile==='sportLook' && p.sportView!=='dynamics' && ['POWER','TORQUE','BOOST','LONG'].includes(this.widget)));
+    }
+
     press(p,name) {
         const skin = p[this.profile];
         if (name === 'editLook') {
@@ -48,6 +53,7 @@ class Editor {
         } else if (name === 'widget') this.widget = cycle(widgetKeys,this.widget);
         else if (name === 'resetLook') p[this.profile] = normalize(null,this.profile === 'sportLook');
         else if (name === 'position') {
+            if (this.fixed(p)) return;
             const pos = skin.positions;
             const old = pos[this.widget] || 0;
             const next = (old+1)%slots.length;
@@ -68,14 +74,17 @@ class Editor {
         return {editLook:'Настроить профиль    '+name, theme:'Стиль    '+skin.theme,
             size:'Размер на карте    '+({124:'Компактный',148:'Обычный',172:'Крупный'})[skin.size],
             opacity:'Плотность фона    '+skin.opacity+' %', widget:'Карточка    '+fields[this.widget],
-            position:'Положение    '+slots[skin.positions[this.widget] || 0], resetLook:'Сбросить оформление    '+name};
+            position:this.fixed(p) ? 'Положение дуг    Слева' : 'Положение    '+slots[skin.positions[this.widget] || 0], resetLook:'Сбросить оформление    '+name};
     }
 }
 
 function decorate(items,p,sport) {
     const skin = sport ? p.sportLook : p.comfortLook;
-    for (const item of items) item[7] = {theme:skin.theme,size:skin.size,opacity:skin.opacity,
-        slot:skin.positions[item[0]] || 0};
+    for (const item of items) {
+        const arcs=item[3]==='warm' || item[3]==='done' || (item[3]==='sport' && p.sportView!=='dynamics');
+        const theme=skin.theme==='M Performance' && !arcs ? 'M Sport' : skin.theme;
+        item[7]={theme,size:skin.size,opacity:skin.opacity,slot:skin.positions[item[0]] || 0};
+    }
     return items;
 }
 

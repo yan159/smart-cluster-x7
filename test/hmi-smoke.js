@@ -135,8 +135,21 @@ async function smoke() {
     assert.ok(values.atf.includes('ждем изменения'));
     assert.ok(values.parkReport.includes('Вкл'));
     assert.ok(values.stopTimer.includes('Выкл'));
+    assert.ok(values.restartMl.includes('1,0 мл'));
+    cells.restartMl.emit('action');
+    await settle();
+    assert.ok(values.restartMl.includes('1,1 мл'));
     assert.ok(values.fuelBar.includes('Выкл'));
     assert.ok(values.barPosition.includes('Снизу'));
+    assert.ok(values.barStyle.includes('Как сейчас'));
+    for (const name of ['M Performance','Тонкая линия','Два крыла']) {
+        delete app.presses.barStyle;
+        cells.barStyle.emit('action');
+        await settle();
+        assert.ok(values.barStyle.includes(name));
+    }
+    assert.strictEqual(app.x7.p.fuelBar,false);
+    assert.strictEqual(app.x7.p.stopTimer,false);
     cells.fuelBar.emit('action');
     cells.barCounter.emit('action');
     cells.barPosition.emit('action');
@@ -158,6 +171,13 @@ async function smoke() {
     assert.ok(values.size.includes('Крупный'));
     assert.ok(values.opacity.includes('80 %'));
     assert.ok(values.position.includes('Вверху слева'));
+    for (let i=0;i<4;i++) {
+        delete app.presses.theme;
+        cells.theme.emit('action');
+        await settle();
+    }
+    assert.ok(values.theme.includes('M Performance'));
+    assert.ok(values.position.includes('Слева'));
     cells.summary.emit('action');
     await tick();
     assert.strictEqual(values.summary,'Нет поездки в D');
@@ -180,10 +200,13 @@ async function smoke() {
     await settle();
     assert.strictEqual(opened,null);
     assert.strictEqual(app.x7.p.replaceMap,true);
+    assert.strictEqual(app.x7.p.restartMl,1.1);
     assert.strictEqual(app.x7.p.fuelBar,true);
     assert.strictEqual(app.x7.p.barPosition,'top');
+    assert.strictEqual(app.x7.p.barStyle,'wings');
     assert.strictEqual(app.x7.p.barCounter,'bc2');
     assert.strictEqual(app.x7.p.comfortLook.size,172);
+    assert.strictEqual(app.x7.p.comfortLook.theme,'M Performance');
     assert.strictEqual(app.x7.p.comfortLook.positions.OIL,1);
     assert.strictEqual(app.x7.p.sportLook.size,148);
     assert.strictEqual(count,7);

@@ -1,7 +1,29 @@
 'use strict';
 
-// Display assumptions in seconds of warm idle, not an engine calibration.
-const early = 3, late = 10;
+// Estimates only. Idle is in L/h, restart cost in ml and timestamps in ms.
+const fallbackLph=1;
+const decimal=n=>n.toFixed(1).replace('.',',');
+function rounded(ml) {
+    return Math.sign(ml)*Math.round(Math.abs(ml)*10+1e-9)/10;
+}
+
+function balanceLabel(ml) {
+    if (!Number.isFinite(ml)) return 'Start/Stop    нет данных за поездку';
+    const n=rounded(ml);
+    return 'Start/Stop    '+(n>0 ? '+' : '')+decimal(n)+' мл';
+}
+
+function basis(rate,restartMl) {
+    const fallback=!Number.isFinite(rate) || rate<0.3 || rate>2.5;
+    const lph=fallback ? fallbackLph : rate;
+    const cost=Number.isFinite(restartMl) && restartMl>=0.5 && restartMl<=2 ? restartMl : 1;
+    return {fallback,lph,cost,targetMs:Math.ceil(3600*cost/lph-1e-9)};
+}
+
+function net(ms,b) {
+    return ms*b.lph/3600-b.cost;
+}
+
 const fresh = (d,key) => Number.isFinite(d.time[key]) && d.time[key]>=0 &&
     d.time[key]<=d.now && d.now-d.time[key]<2500;
 function valid(d) {
@@ -10,11 +32,17 @@ function valid(d) {
 }
 
 function card(ms,rate,p,night) {
-    const s=ms/1000, seconds=Math.min(999,Math.floor(s));
-    const phase=s<early ? 0 : s<late ? 1 : 2;
-    const ml=Number.isFinite(rate) && s>late ? Math.floor((seconds-late)*rate/3.6*10+1e-9)/10 : 0;
-    return ['FLOW',String(seconds),Math.min(1,s/late),'flow',!!(night && p.night),p.barPosition,
-        {stop:true,phase,delta:Math.abs(seconds-late),ml:ml>0 ? Math.min(999,ml) : null}];
+    return frame(ms,basis(rate,p.restartMl),p,night);
+}
+
+function frame(ms,b,p,night) {
+    const ratio=ms/b.targetMs;
+    const phase=ratio<0.5 ? 0 : ms<b.targetMs ? 1 : 2;
+    // Round remaining time up so the display cannot claim zero before break-even.
+    const delta=phase===2 ? 0 : Math.ceil((b.targetMs-ms)/100)/10;
+    const ml=phase===2 ? Math.round(Math.max(0,net(ms,b))*10+1e-9)/10 : null;
+    return ['FLOW',String(Math.min(999,Math.floor(ms/1000))),Math.min(1,ratio),'flow',
+        !!(night && p.night),p.barPosition,{stop:true,phase,delta,ml,fallback:b.fallback,barStyle:p.barStyle}];
 }
 
 class AutoStop {
@@ -27,9 +55,9 @@ class AutoStop {
         this.total=0;
         this.count=0;
         this.short=0;
-        this.low=0;
-        this.high=0;
-        this.complete=true;
+        this.netMl=0;
+        this.fallbackCount=0;
+        this.lastBasis=null;
         this.samples=[];
         this.last=null;
         this.cancel();
@@ -41,30 +69,33 @@ class AutoStop {
         this.idle=null;
         this.moved=null;
         this.running=null;
-        this.rate=null;
+        this.basis=null;
     }
 
     // Reuse completed fuel-strip reads only. Never request a sample here.
     learn(d,sample) {
+        if (d.kmh!==0 && this.samples.length) this.samples=[];
         if (d.kmh!==0 || d.rpm<550 || d.rpm>1000 || !(d.coolant>=70 && d.coolant<=105)) {
             this.idle=null;
             return;
         }
         if (this.idle===null) this.idle=d.now;
         const last=this.samples[this.samples.length-1];
-        if (!sample || !Number.isFinite(sample.at) || sample.at<this.idle+2000 ||
+        if (!sample || sample.coarse || !Number.isFinite(sample.lph) || !Number.isFinite(sample.at) || sample.at<this.idle+2000 ||
             sample.at>d.now || d.now-sample.at>=2500 || (last && sample.at-last.at<900) ||
             !(sample.lph>=0.3 && sample.lph<=2.5)) return;
         this.samples.push({at:sample.at,lph:sample.lph,temp:d.coolant});
-        if (this.samples.length>7) this.samples.shift();
+        if (this.samples.length>3) this.samples.shift();
     }
 
     estimate(d) {
-        const a=this.samples.filter(x=>d.now>=x.at && d.now-x.at<300000 &&
-            Number.isFinite(d.coolant) && Math.abs(x.temp-d.coolant)<=5).map(x=>x.lph).sort((a,b)=>a-b);
-        if (a.length<3) return null;
-        const mid=Math.floor(a.length/2), median=(a[mid]+a[a.length-1-mid])/2;
-        return a.filter(x=>Math.abs(x-median)<=median*.15).length>=Math.max(3,Math.ceil(a.length*.7)) ? median : null;
+        // Use the current standstill only. A previous light may have had different HVAC load.
+        if (this.samples.length<3 || d.now-this.samples[2].at>=3000 ||
+            !(d.coolant>=70 && d.coolant<=105)) return null;
+        const a=this.samples.filter(x=>d.now>=x.at && d.now-x.at<10000 &&
+            Math.abs(x.temp-d.coolant)<=5).map(x=>x.lph).sort((a,b)=>a-b);
+        if (a.length!==3 || !a.every(x=>Math.abs(x-a[1])<=a[1]*.15)) return null;
+        return a[1];
     }
 
     finish(end) {
@@ -72,17 +103,17 @@ class AutoStop {
         if (ms>=250 && ms<1000000) {
             this.count++;
             this.total+=ms;
-            if (ms<early*1000) this.short++;
-            if (this.rate===null) this.complete=false;
-            else {
-                this.low+=(ms/1000-late)*this.rate/3.6;
-                this.high+=(ms/1000-early)*this.rate/3.6;
-            }
+            const b=this.basis;
+            // Keep full precision across stops. Charge only the uncovered restart cost.
+            if (ms<b.targetMs) this.short++;
+            this.netMl+=net(ms,b);
+            if (b.fallback) this.fallbackCount++;
+            this.lastBasis=b;
         }
         this.cancel();
     }
 
-    update(d,departure,sample) {
+    update(d,departure,sample,restartMl) {
         if (departure!==this.departure) {
             this.reset();
             this.departure=departure;
@@ -92,9 +123,12 @@ class AutoStop {
             this.samples=[];
         }
         this.last=d.now;
-        if (!valid(d)) return this.cancel();
+        if (!valid(d)) {
+            this.samples=[];
+            return this.cancel();
+        }
         if (!d.msa) {
-            // A warm idle with MSA switched off can still inform a later stop.
+            // Retain stable samples if MSA is switched on at this same standstill.
             if (this.armed || this.start!==null || this.running!==null) this.cancel();
             this.learn(d,sample);
             return;
@@ -114,7 +148,8 @@ class AutoStop {
         }
         if (this.armed && d.rpm===0 && d.kmh===0 && d.now-this.running<2500) {
             this.start=d.now;
-            this.rate=this.estimate(d);
+            this.basis=basis(this.estimate(d),restartMl);
+            this.samples=[];
             this.armed=false;
         }
     }
@@ -122,17 +157,22 @@ class AutoStop {
     item(d,p) {
         if (this.start===null || this.moved!==null || !valid(d) || !d.msa || d.kmh!==0 || d.rpm!==0 ||
             d.now-this.start<250 || d.now-this.start>=1000000) return null;
-        return card(d.now-this.start,this.rate,p,d.night);
+        return frame(d.now-this.start,this.basis,p,d.night);
+    }
+
+    reference(restartMl) {
+        const b=this.basis || this.lastBasis || basis(null,restartMl);
+        const label=this.basis ? '' : this.lastBasis ? 'Было ' : '';
+        return label+(b.fallback ? 'резерв ' : '')+decimal(b.lph)+' л/ч    ~'+decimal(b.targetMs/1000)+' с';
     }
 
     summary() {
-        return 'Автостопы    '+this.count+'    '+Math.floor(this.total/1000)+' с    До 3 с    '+this.short;
+        return 'Автостопы    '+this.count+'    '+Math.floor(this.total/1000)+' с    В минусе    '+this.short;
     }
 
     balance() {
-        if (!this.count || !this.complete) return 'Баланс    нет замеров холостого хода';
-        const fmt=n=>(n>0 ? '+' : '')+n.toFixed(1);
-        return 'Оценка за поездку    '+fmt(this.low)+' ... '+fmt(this.high)+' мл';
+        if (!this.count) return 'Баланс    нет автостопов';
+        return balanceLabel(this.netMl)+'    По резерву    '+this.fallbackCount+' из '+this.count;
     }
 }
-module.exports={AutoStop,card};
+module.exports={AutoStop,card,rounded,balanceLabel};

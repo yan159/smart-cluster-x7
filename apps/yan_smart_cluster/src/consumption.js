@@ -228,7 +228,7 @@ function card(data,p,average,lph) {
     const main=value===null || value>999 ? '--' : value.toFixed(value>=99.95 ? 0 : 1);
     const mean=p.barCounter==='off' ? null : Number.isFinite(average) ? average.toFixed(1) : '--';
     const fill=main==='--' ? null : Math.min(1,value/(hourly ? 5 : 20));
-    return ['FLOW',main,fill,'flow',p.night && data.night,p.barPosition,{hourly,mean}];
+    return ['FLOW',main,fill,'flow',p.night && data.night,p.barPosition,{hourly,mean,barStyle:p.barStyle}];
 }
 
 module.exports = {card,Meter};

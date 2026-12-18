@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "yan_smart_cluster",
-  "version": "1.9.2",
+  "version": "1.10.0",
   "tree": "package",
   "modules": [
     "src/main.js",
@@ -17,6 +17,8 @@
     "src/autostop.js",
     "src/render.js",
     "src/strip.js",
+    "src/performance.js",
+    "src/bar.js",
     "src/art.js"
   ],
   "sdk": [

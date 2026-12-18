@@ -262,3 +262,71 @@ test('The bottom strip starts below the X7 Waze marker with identical timer geom
         }
     }
 });
+
+test('One persistent selector cycles the four approved styles independently of position and counters',()=>{
+    const p=profile.normalize({barPosition:'left',barCounter:'off',barStyle:'old'});
+    for(const style of ['classic','performance','line','wings','classic']) {
+        assert.equal(p.barStyle,style);
+        assert.deepEqual(profile.normalize(JSON.parse(JSON.stringify(p))),p);
+        assert.equal(p.barPosition,'left');
+        assert.equal(p.barCounter,'off');
+        assert.equal(p.stopTimer,false);
+        assert.equal(p.fuelBar,false);
+        profile.next(p,'barStyle');
+    }
+});
+
+test('Each fuel style keeps units, missing readings, average, night mode and Start/Stop within the existing frame',()=>{
+    const timer=require('../apps/yan_smart_cluster/src/autostop.js');
+    for (const barPosition of ['left','right','top','bottom']) for (const night of [true,false]) {
+        const styles=new Set();
+        for(const barStyle of ['classic','performance','line','wings']) {
+            const p=profile.normalize({barPosition,barStyle,night:true});
+            const render=item=>{
+                const box=strip.layout([item],'map')[0];
+                const pixels=strip.draw(box.items,box.w,box.h);
+                assert.equal(item[6].barStyle,barStyle);
+                assert.equal(pixels.length,box.w*box.h*4);
+                return pixels;
+            };
+            styles.add(render(card({kmh:100,night},p,8,16.8)).toString('base64'));
+            for(const kmh of [0,100]) for(const level of [null,0,8.8,88.8,999]) {
+                for(const barCounter of ['off','bc2']) render(card({kmh,night},{...p,barCounter},99.9,level));
+            }
+            for(const rate of [null,.3,2.5]) for(const ms of [250,2000,3600,18000,140000,999999]) {
+                render(timer.card(ms,rate,p,night));
+            }
+        }
+        assert.equal(styles.size,4);
+    }
+});
+
+test('Fuel wings mirror the classic cyan, blue and red end marker, while timer phases stay distinct',()=>{
+    const timer=require('../apps/yan_smart_cluster/src/autostop.js');
+    for(const barPosition of ['bottom','left']) {
+        const p=profile.normalize({barPosition,barStyle:'wings'});
+        const row=item=>{
+            const b=strip.layout([item],'map')[0];
+            const bytes=strip.draw(b.items,b.w,b.h);
+            const y=barPosition==='left'?42:23;
+            const pixel=x=>Array.from(bytes.slice((b.w*y+x)*4,(b.w*y+x)*4+3));
+            const start=barPosition==='left'?5:item[6].stop?39:69;
+            const count=barPosition==='left'?13:10;
+            return Array.from({length:count},(_,i)=>{
+                const x=b.w/2+start+i*7+3;
+                assert.deepEqual(pixel(x),pixel(b.w-x-1));
+                return pixel(x);
+            });
+        };
+        const full=row(card({kmh:100},p,8,20));
+        assert.deepEqual(full[0],[35,214,255]);
+        assert.ok(full[full.length-2][1]<130);
+        assert.deepEqual(full[full.length-1],[253,52,68]);
+        const half=row(card({kmh:100},p,8,10));
+        assert.deepEqual(half[Math.round(half.length/2)-1],[253,52,68]);
+        assert.ok(row(card({kmh:100},p,8,0)).every(c=>c.join()==='59,76,94'));
+        for(const [ms,c] of [[1000,[255,80,86]],[2000,[255,190,55]],[4000,[57,232,150]]]) {
+            assert.deepEqual(row(timer.card(ms,1,p,false))[0],c);
+        }
+    }
+});

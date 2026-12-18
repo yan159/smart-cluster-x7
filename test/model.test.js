@@ -1047,13 +1047,15 @@ test('Parked panel renders full, partial, short and long drives, clear of all fo
     for(const partial of [false,true]) for(const barPosition of ['top','bottom','left','right']) {
         for(const ms of [1200,2232000,3600000,444444444,31536000000]) {
             const trip=Object.assign(new Trip(),{km:ms/100000,elapsed:ms,partial,parked:true,recorded:true});
-            const item=trip.parkedCard(partial,{count:1,total:72000});
+            const item=trip.parkedCard(partial,{count:1,total:72000,netMl:partial ? -12.5 : 15});
             assert.equal(item[6].speed,partial || ms<10000 ? '--' : '36');
             assert.equal(item[6].stops,'01:12');
             const [panel,bar]=strip.layout([item,fuel.card({kmh:0},{barPosition},8.0,1)],'map');
             assert.ok(panel.y+panel.h<=bar.y || bar.y+bar.h<=panel.y);
             assert.ok(panel.y+panel.h<281 && panel.x+panel.w/2===544);
-            assert.equal(strip.draw(panel.items,panel.w,panel.h).length,444*126*4);
+            assert.deepEqual([panel.w,panel.h],[496,141]);
+            assert.ok(panel.x>=284 && panel.x+panel.w<=804);
+            assert.equal(strip.draw(panel.items,panel.iw,panel.ih).length,444*126*4);
         }
     }
 });

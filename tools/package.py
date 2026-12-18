@@ -15,16 +15,16 @@ session = app/'src/session.js'
 code, n = re.subn(r"const version = '[0-9.]+';",f"const version = '{version}';",session.read_text())
 assert n == 1
 session.write_text(code)
-description = 'При переходе в P после движения сводка поездки появляется на карте Waze на 12 секунд. Тест iDrive 7.'
+description = 'M Performance для прогрева и Sport, четыре стиля полосы, адаптивный Start/Stop и баланс в P. Только iDrive 7.'
 rows = [
     ('master','Включить Smart Cluster'), ('status','Загрузка Smart Cluster ' + version),
     ('park','Подождите запуска меню'),
-    ('replaceMap','Заменять карту BMW при прогреве'), ('summary','Сводка поездки в D'),
+    ('replaceMap','Заменять карту BMW при прогреве'), ('summary','Сводка поездки в D'), ('stopBalance','Баланс Start/Stop'),
     ('parkReport','Сводка на карте в P'), ('archive','История в P'), ('health','Проверка данных в P'),
-    ('fuelBar','Шкала расхода'), ('barPosition','Позиция шкалы'), ('barCounter','Средний на шкале'),
+    ('fuelBar','Шкала расхода'), ('barStyle','Стиль полосы'), ('barPosition','Позиция шкалы'), ('barCounter','Средний на шкале'),
     ('flowInfo','Мгновенный расход'), ('flowTest','Источники расхода'),
-    ('stopTimer','Таймер Start/Stop'), ('stopInfo','Состояние MSA'),
-    ('stopStats','Автостопы'), ('stopBalance','Баланс за поездку'),
+    ('stopTimer','Таймер Start/Stop'), ('restartMl','Расход на запуск'), ('stopInfo','Состояние MSA'),
+    ('stopStats','Автостопы'),
     ('layout','Расположение'), ('temperatures','Температуры'),
     ('oil','Масло двигателя'), ('coolant','Антифриз'), ('atf','Масло АКПП'),
     ('warmInfo','Оценка прогрева'),
@@ -65,7 +65,7 @@ for f in (app/'mgu-app.json',package/'package.json',package/'npm-shrinkwrap.json
     obj = read(f)
     obj.get('application',obj)['version'] = version
     if f.name == 'mgu-app.json':
-        obj['modules'] = ['src/'+k+'.js' for k in ['main','session','model','health','trip','history','appearance','profile','signals','consumption','autostop','render','strip','art']]
+        obj['modules'] = ['src/'+k+'.js' for k in ['main','session','model','health','trip','history','appearance','profile','signals','consumption','autostop','render','strip','performance','bar','art']]
     if f.name == 'package.json':
         obj['description'] = description
         obj['mguAppStartType'] = 'autostart'

@@ -1,6 +1,9 @@
 'use strict';
 
 const { index, pixels } = require('./art.js');
+const barStyles = require('./bar.js');
+const performance = require('./performance.js');
+const { rounded } = require('./autostop.js');
 const names = { oil: 'OIL', coolant: 'H2O', atf: 'ATF' };
 const width = 444, height = 42;
 
@@ -23,7 +26,8 @@ function layout(items, view) {
 }
 
 function cards(items,view,position) {
-    if (items[0][0]==='TRIP') return [{x:322,y:134,w:444,h:126,items}];
+    if (performance.supports(items)) return performance.layout(items,view,position);
+    if (items[0][0]==='TRIP') return [{x:296,y:126,w:496,h:141,iw:444,ih:126,items}];
     if (view === 'center') {
         const w = 200 * items.length;
         return [{ x:(1088-w)/2, y:180, w, h:120, items }];
@@ -57,6 +61,7 @@ function cards(items,view,position) {
 }
 
 function draw(items, size, boxHeight) {
+    if (performance.supports(items)) return performance.draw(items);
     const large = boxHeight === 120;
     const flow = items[0][0] === 'FLOW';
     const trip = items[0][0] === 'TRIP';
@@ -131,9 +136,28 @@ function draw(items, size, boxHeight) {
             mask('tripTitle',52,11,white);
             if (meta.partial) mask('tripPartial',108,15,tone([255,197,89]));
             if (meta.stops) {
-                const x=424-measure(meta.stops,23);
-                mask('tripStop',x-index.tripStop[1]-9,14,gray);
-                digits(meta.stops,23,x,2,accent);
+                let right=424;
+                if (Number.isFinite(meta.stopNetMl)) {
+                    const n=rounded(meta.stopNetMl);
+                    const color=n<0 ? tone([255,105,112]) : n>0 ? tone([69,232,159]) : white;
+                    const text=Math.abs(n)<1000 ? n.toFixed(1) : String(Math.round(n));
+                    right-=index.stopML[1];
+                    mask('stopML',right,13,gray);
+                    right-=measure(text,23)+5;
+                    digits(text,23,right,2,color);
+                    if (n>0) {
+                        right-=index.stopPlus[1]+2;
+                        mask('stopPlus',right,8,color);
+                    }
+                    right-=16;
+                }
+                // Preserve the balance and PARTIAL label even for long trips.
+                const x=right-measure(meta.stops,23);
+                if (x-index.tripStop[1]-9 >= (meta.partial ? 176 : 105)) {
+                    digits(meta.stops,23,x,2,accent);
+                    right=x-9;
+                }
+                mask('tripStop',right-index.tripStop[1],14,gray);
             }
             for (const [cx,icon,text,unit] of [[73,'DIST',meta.distance,'tripDistance'],
                 [222,'TIME',meta.time,null],[370,'SPEED',meta.speed,'tripSpeed']]) {
@@ -148,17 +172,18 @@ function draw(items, size, boxHeight) {
             }
             return rgba;
         }
+        if (barStyles.draw(items[0],{compact,mask,digits,pixel,tone,white,gray,band})) return rgba;
         mask(compact ? 'flowCompact':'flowWide',0,0);
         for (let r=0;r<4;r++) for (let i=0;i<21;i++) pixel(21+i-r,r,band[Math.floor(i/7)]);
         if (meta.stop) {
             const accent=tone([[255,80,86],[255,190,55],[57,232,150]][meta.phase]);
             const y=compact ? 3 : 5, size=compact ? 23 : 31;
-            mask('stopA',12,y+10,accent);
+            mask(meta.fallback ? 'stopEst' : 'stopA',12,y+10,accent);
             const elapsed=digits(value,size,54,y,white);
             mask('stopS',elapsed+4,y+11,gray);
             const track=tone([65,79,95]);
             const segments=20, step=compact ? 10 : 9;
-            const filled=Math.max(1,Math.ceil(level*segments));
+            const filled=meta.phase===2 ? segments : Math.min(segments-1,Math.max(1,Math.floor(level*segments)));
             for (let i=0;i<segments;i++) {
                 for (let r=0;r<(compact ? 7 : 13);r++) for (let j=0;j<step-2;j++) {
                     pixel((compact ? 18 : 134)+i*step+j-Math.floor(r/2),(compact ? 39 : 17)+r,
@@ -167,10 +192,9 @@ function draw(items, size, boxHeight) {
             }
             const gain=meta.phase===2, ml=meta.ml;
             let x=compact ? 121 : 324;
-            if (!gain || ml!==null) x+=mask('stopApprox',x,y+7,gray)+2;
-            if (gain) x+=mask('stopPlus',x,y+7,accent)+2;
-            const text=ml!==null ? (ml<100 ? ml.toFixed(1) : String(Math.floor(ml))) :
-                String(meta.delta);
+            x+=mask('stopApprox',x,y+7,gray)+2;
+            if (gain && ml>0) x+=mask('stopPlus',x,y+7,accent)+2;
+            const text=gain ? (ml<100 ? ml.toFixed(1) : String(Math.floor(ml))) : meta.delta.toFixed(1);
             x=digits(text,compact || text.length>3 ? 23 : 31,x,y,accent);
             mask(ml!==null ? 'stopML':'stopS',x+4,y+11,gray);
             return rgba;
@@ -180,8 +204,7 @@ function draw(items, size, boxHeight) {
         const count=level>0 ? Math.min(n,Math.max(1,Math.round(level*n))) : 0;
         const track=tone([59,76,94]);
         for (let i=0;i<n;i++) {
-            const color=i>=count ? track : i===count-1 && count>1 ? band[2] :
-                band[0].map((v,k)=>Math.round(v+(band[1][k]-v)*i/n));
+            const color=i>=count ? track : barStyles.segmentColor(i,count,n,band);
             for (let r=0;r<(compact ? 7:13);r++) for (let j=0;j<step-2;j++) {
                 pixel((compact ? 40:52)+i*step+j-Math.floor(r/2),(compact ? 39:17)+r,color);
             }

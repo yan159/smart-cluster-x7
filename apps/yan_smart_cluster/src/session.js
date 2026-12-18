@@ -3,13 +3,13 @@
 const signals = require('./signals.js');
 const render = require('./render.js');
 const profile = require('./profile.js');
-const { AutoStop } = require('./autostop.js');
+const { AutoStop, balanceLabel } = require('./autostop.js');
 const consumption = require('./consumption.js');
 const Model = require('./model.js');
 const health = require('./health.js');
 const history = require('./history.js');
 const appearance = require('./appearance.js');
-const version = '1.9.2';
+const version = '1.10.0';
 
 const labels = { oil: 'Масло двигателя', coolant: 'Антифриз', atf: 'Масло АКПП' };
 const on = flag => flag ? 'Вкл' : 'Выкл';
@@ -290,7 +290,7 @@ class Session {
         if (this.model.temperatures(data,this.p,false).length) return title + '    Активен, идет прогрев';
         if (data.gear !== 'D') return title + '    Активен, показ только в D';
         if (this.p.sportView === 'standard' && !this.p.torque && !this.p.boost && !this.p.power) return title + '    Показатели выключены';
-        if (!this.model.sportCards(data,this.p).length) return title + '    Нет свежих показателей';
+        if (!this.model.sportCards(data,this.p).some(row=>row[0]==='GEAR' || Number.isFinite(row[2]))) return title + '    Нет свежих показателей';
         return title + '    Активен';
     }
 
@@ -299,7 +299,7 @@ class Session {
         this.model.update(data, this.p);
         const tripNow = this.model.trip;
         if (this.stopWatch && this.p.enabled && this.p.stopTimer) {
-            this.timer.update(data,tripNow.departure,this.p.fuelBar && this.meter.sample && !this.meter.sample.coarse ? this.meter.sample : null);
+            this.timer.update(data,tripNow.departure,this.p.fuelBar ? this.meter.sample : null,this.p.restartMl);
         }
         if (!data.ready || (this.pendingMark && (now >= this.pendingMark.until ||
             (this.pendingMark.action === 'dpfSet' && data.odometer !== this.pendingMark.km)))) this.pendingMark = null;
@@ -311,7 +311,7 @@ class Session {
             const end = this.model.finished;
             tripNow.warm = end !== null && end >= tripNow.departure ? end-this.model.started : null;
             if (this.p.keepTrips && this.archive) {
-                const row = history.clean(tripNow);
+                const row = history.clean(Object.assign({},tripNow,{stopNetMl:this.p.stopTimer && this.timer.count ? this.timer.netMl : null}));
                 const rows = [row].concat(this.logs).slice(0,10);
                 if (row && this.archive.save(rows)) this.logs = rows;
                 else this.saved = 'Ошибка сохранения поездки';
@@ -359,14 +359,16 @@ class Session {
             flowTest:!this.p.fuelBar || !this.stopWatch ? 'Источники расхода    Выкл' :
                 data.ready ? this.meter.report() : 'Источники расхода    проверка в P',
             stopTimer:'Таймер Start/Stop    '+on(this.p.stopTimer),
-            stopInfo:!this.stopWatch || !this.p.stopTimer ? 'Оценка окупаемости    3-10 с' :
+            restartMl:'Расход на запуск    '+this.p.restartMl.toFixed(1).replace('.',',')+' мл',
+            stopInfo:!this.stopWatch || !this.p.stopTimer ? 'Без замера    1,0 л/ч' :
                 data.msa===null ? 'Start/Stop    нет сигнала MSA' :
-                'MSA    '+on(data.msa)+'    Оценка    3-10 с',
+                'MSA    '+on(data.msa)+'    '+this.timer.reference(this.p.restartMl),
             stopStats:!this.stopWatch || !this.p.stopTimer ? 'Автостопы    учет выключен' :
                 data.ready ? this.timer.summary() : 'Автостопы    итоги в P',
-            stopBalance:!this.stopWatch || !this.p.stopTimer || !this.p.fuelBar ? 'Для оценки в мл нужна шкала расхода' :
+            stopBalance:!this.stopWatch || !this.p.stopTimer ? 'Баланс    учет выключен' :
                 data.ready ? this.timer.balance() : 'Оценка в мл доступна в P',
             fuelBar:'Шкала расхода    '+on(this.p.fuelBar),
+            barStyle:'Стиль полосы    '+({classic:'Как сейчас',performance:'M Performance',line:'Тонкая линия',wings:'Два крыла'})[this.p.barStyle],
             barPosition:'Позиция шкалы    '+({bottom:'Снизу',top:'Сверху',left:'Слева',right:'Справа'})[this.p.barPosition],
             barCounter:'Средний на шкале    '+this.model.counter(data,this.p.barCounter).name,
             flowInfo:'Мгновенный расход    '+(!this.p.fuelBar || !this.stopWatch ? 'Выкл' : this.meter.describe(data)),
@@ -447,6 +449,7 @@ class Session {
                 view.status = report.detail;
                 view.park = report.peaks;
                 view.summary = report.line;
+                if (this.page>=0) view.stopBalance=balanceLabel(item.stopNetMl);
                 view.archive = this.logs.length ? (this.page < 0 ? 'Открыть историю' :
                     'История    '+(this.page+1)+'/'+this.logs.length+'    Следующая поездка') : this.summaryOpen ? 'Закрыть сводку' : 'История в P    Выкл';
             }

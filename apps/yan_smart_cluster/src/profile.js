@@ -7,7 +7,10 @@ const path = require('path');
 const limits = { oil: 80, coolant: 85, atf: 60 };
 const defaults = { parkReport:true, fuelBar:false, stopTimer:false, keepTrips:false, replaceMap: false, city: false, highway: false, switching: false, avg: true, fuel: true, range: true, tank: false,
     enabled: false, sport: true, graph: true, endurance:true, boost: true, power: true, torque: true, night: true, oil: true, coolant: true, atf: true };
-const choices = { barPosition:['bottom','top','left','right'], barCounter:['bc1','bc2','off'],
+const choices = {
+    restartMl:[1,1.1,1.2,1.3,1.4,1.5,1.6,1.7,1.8,1.9,2,0.5,0.6,0.7,0.8,0.9],
+    barStyle:['classic','performance','line','wings'],
+    barPosition:['bottom','top','left','right'], barCounter:['bc1','bc2','off'],
     sportView:['standard','pro','dynamics'], dieselView:['engine','turbo','fuel'],
     cityCounter: ['bc1','bc2'], highwayFuel: ['off','bc1','bc2'],
     speedSource: ['bc','drive'], temperatures: ['always','warmup','off'], rest:['off','120','90','60'], base: ['map','city','highway','travel','diesel'], units: ['kW','PS'], layout: ['top','left','corners'] };

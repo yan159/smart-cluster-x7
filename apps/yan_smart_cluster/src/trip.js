@@ -166,6 +166,7 @@ class Trip {
         const distance=this.km<1 ? this.km.toFixed(2) : this.km.toFixed(this.km<1000 ? 1 : 0);
         const stats={distance, time:clock(this.elapsed), speed:speed===null ? '--' : String(speed),
             partial:this.partial, stops:stops && stops.count ? clock(stops.total) : null};
+        if (stats.stops && Number.isFinite(stops.netMl)) stats.stopNetMl=stops.netMl;
         return ['TRIP','',null,'park',!!night,'top',stats];
     }
 
