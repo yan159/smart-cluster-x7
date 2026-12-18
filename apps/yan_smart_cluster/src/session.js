@@ -3,12 +3,13 @@
 const signals = require('./signals.js');
 const render = require('./render.js');
 const profile = require('./profile.js');
+const { AutoStop } = require('./autostop.js');
 const consumption = require('./consumption.js');
 const Model = require('./model.js');
 const health = require('./health.js');
 const history = require('./history.js');
 const appearance = require('./appearance.js');
-const version = '1.8.0';
+const version = '1.9.0';
 
 const labels = { oil: 'Масло двигателя', coolant: 'Антифриз', atf: 'Масло АКПП' };
 const on = flag => flag ? 'Вкл' : 'Выкл';
@@ -37,6 +38,8 @@ class Session {
         this.retryAt = 0;
         this.generation = 0;
         this.watchId = 0;
+        this.msaId = 0;
+        this.timer = new AutoStop();
         this.meter = new consumption.Meter(builders,()=>this.service.now());
         this.menuVisible = false;
         this.mapSeen = false;
@@ -67,8 +70,24 @@ class Session {
                 this.check(true);
             }
         });
+        this.syncTimer();
         this.interval = setInterval(() => this.check(), 200);
         this.check();
+    }
+
+    syncTimer() {
+        const token=++this.msaId;
+        if (this.closeMsa) this.closeMsa();
+        this.closeMsa=null;
+        delete this.values.samples.statusPushButtonMSA2;
+        this.timer=new AutoStop();
+        if (!this.stopWatch || !this.p.stopTimer) return;
+        const watch=this.service.watchMsa || signals.watchMsa;
+        this.closeMsa=watch(this.builders,(field,value,time)=>{
+            if (token!==this.msaId) return;
+            this.values.receive(field,value,time);
+            this.check(true);
+        });
     }
 
     stop(note) {
@@ -88,6 +107,7 @@ class Session {
         clearInterval(this.interval);
         if (this.stopWatch) this.stopWatch();
         this.stopWatch = null;
+        this.syncTimer();
         this.meter.stop();
         this.model = new Model();
         this.summaryOpen = false;
@@ -165,7 +185,11 @@ class Session {
                 // Set the preferred handoff layout once. Later manual choices still apply.
                 if (name === 'replaceMap' && this.p.replaceMap) this.p.layout = 'corners';
             }
-            if (name === 'reset' || name === 'fuelBar') this.meter.stop();
+            if (name === 'reset' || name === 'stopTimer') this.syncTimer();
+            if (name === 'reset' || name === 'fuelBar') {
+                this.meter.stop();
+                this.timer.samples=[];
+            }
             if (name === 'reset' || name === 'keepTrips') {
                 this.logs = this.archive && this.p.keepTrips ? this.archive.read() : [];
             }
@@ -177,6 +201,10 @@ class Session {
 
     items(data, mode) {
         const rows = this.primary(data,mode);
+        if (this.stopWatch && this.p.enabled && this.p.stopTimer && mode!=='center' && mode!=='replacement') {
+            const timer=this.timer.item(data,this.p);
+            if (timer) return rows.concat([timer]);
+        }
         if (!this.stopWatch || !this.p.fuelBar || !this.p.enabled ||
             !(data.ready || (data.gear === 'D' && Number.isFinite(data.kmh)))) return rows;
         // The strip alone never takes over the BMW map or prolongs warmup.
@@ -260,6 +288,9 @@ class Session {
         const now = this.service.now(), data = this.values.read(now);
         this.model.update(data, this.p);
         const tripNow = this.model.trip;
+        if (this.stopWatch && this.p.enabled && this.p.stopTimer) {
+            this.timer.update(data,tripNow.departure,this.p.fuelBar ? this.meter.sample : null);
+        }
         if (!data.ready || (this.pendingMark && (now >= this.pendingMark.until ||
             (this.pendingMark.action === 'dpfSet' && data.odometer !== this.pendingMark.km)))) this.pendingMark = null;
         if (data.ready && tripNow.km > 0 && !tripNow.recorded) {
@@ -297,7 +328,7 @@ class Session {
             else if (!first) status = (now < this.retryAt && this.note) || 'Включено. Нет активных показателей';
             else if (this.shown) {
                 const sportName = {standard:'Sport',pro:'Sport Pro',dynamics:'Динамика'}[this.p.sportView];
-                const scene = ({flow:'Расход',sport:sportName,city:'Город',highway:'Трасса',travel:'Путешествие',diesel:'Дизель'})[first[3]] || 'Температуры';
+                const scene = first[0]==='FLOW' && first[6].stop ? 'Start/Stop' : ({flow:'Расход',sport:sportName,city:'Город',highway:'Трасса',travel:'Путешествие',diesel:'Дизель'})[first[3]] || 'Температуры';
                 status = this.shown === 'replacement' ? 'Прогрев вместо карты BMW в P' :
                     this.shown === 'center' ? 'По центру    Температуры' : 'На карте    ' + scene;
             } else status = this.note || 'Ожидание карты';
@@ -311,6 +342,14 @@ class Session {
             !data.odometer || data.odometer < mark ? 'нет данных' : (data.odometer-mark)+' км';
         const pending = this.pendingMark && this.pendingMark.action;
         const view = {
+            stopTimer:'Таймер Start/Stop    '+on(this.p.stopTimer),
+            stopInfo:!this.stopWatch || !this.p.stopTimer ? 'Оценка окупаемости    3-10 с' :
+                data.msa===null ? 'Start/Stop    нет сигнала MSA' :
+                'MSA    '+on(data.msa)+'    Оценка    3-10 с',
+            stopStats:!this.stopWatch || !this.p.stopTimer ? 'Автостопы    учет выключен' :
+                data.ready ? this.timer.summary() : 'Автостопы    итоги в P',
+            stopBalance:!this.stopWatch || !this.p.stopTimer || !this.p.fuelBar ? 'Для оценки в мл нужна шкала расхода' :
+                data.ready ? this.timer.balance() : 'Оценка в мл доступна в P',
             fuelBar:'Шкала расхода    '+on(this.p.fuelBar),
             barPosition:'Позиция шкалы    '+({bottom:'Снизу',top:'Сверху',left:'Слева',right:'Справа'})[this.p.barPosition],
             barCounter:'Средний на шкале    '+this.model.counter(data,this.p.barCounter).name,

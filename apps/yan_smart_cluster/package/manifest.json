@@ -81,6 +81,14 @@
         "statusCarSpeed2": "rs"
       }
     },
+    "de.bmw.infotainment.vehicle.CDS2": {
+      "instances": [
+        "1"
+      ],
+      "attributes": {
+        "statusPushButtonMSA2": "rs"
+      }
+    },
     "de.bmw.infotainment.vehicle.CDS": {
       "instances": [
         "1"

@@ -46,6 +46,7 @@ const builders = {
         assert.strictEqual(instance, '1');
         const proxy = { init() { count++; }, waitUntilAvailable() {}, shutdown() { count--; } };
         const data = {
+            statusPushButtonMSA2: { statusFunctionMSA: 1 },
             statusGearboxDrive: { statusActualStageDrive: 'P' },
             DataPowerTrain2: { statusGearSelectionDrive: 3 },
             statusCarSpeed2: { speedVehicleCentreOfGravity: 0 },
@@ -132,6 +133,7 @@ async function smoke() {
     assert.ok(values.oil.includes('45 °C'));
     assert.ok(values.coolant.includes('69 °C'));
     assert.ok(values.atf.includes('ждем изменения'));
+    assert.ok(values.stopTimer.includes('Выкл'));
     assert.ok(values.fuelBar.includes('Выкл'));
     assert.ok(values.barPosition.includes('Снизу'));
     cells.fuelBar.emit('action');
@@ -219,6 +221,13 @@ async function smoke() {
     await settle();
     assert.strictEqual(values.master,'Выключить Smart Cluster');
     assert.strictEqual(count,7);
+    cells.stopTimer.emit('action');
+    await settle();
+    app.x7.check();
+    await settle();
+    assert.ok(values.stopTimer.includes('Вкл'));
+    assert.ok(values.stopInfo.includes('MSA    Вкл'));
+    assert.strictEqual(count,8);
     app.emit('error',new Error('service lost'));
     await settle();
     assert.strictEqual(count,0);

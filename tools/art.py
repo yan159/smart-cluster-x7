@@ -156,6 +156,11 @@ wedge('flowCompact',232,54)
 caption('per100','L/100 km',16)
 caption('hourly','L/h',16)
 caption('mean','Ø',21)
+caption('stopA','AUTO',17)
+caption('stopS','s',17)
+caption('stopML','ml',17)
+caption('stopPlus','+',21)
+caption('stopApprox','~',21)
 for size in (23,31):
     f=ImageFont.truetype(sys.argv[1],size*S)
     for ch in '0123456789.-':

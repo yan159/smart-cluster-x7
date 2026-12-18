@@ -118,6 +118,31 @@ function draw(items, size, boxHeight) {
         }
         mask(compact ? 'flowCompact':'flowWide',0,0);
         for (let r=0;r<4;r++) for (let i=0;i<21;i++) pixel(21+i-r,r,band[Math.floor(i/7)]);
+        if (meta.stop) {
+            const accent=tone([[255,80,86],[255,190,55],[57,232,150]][meta.phase]);
+            const y=compact ? 3 : 5, size=compact ? 23 : 31;
+            mask('stopA',12,y+10,accent);
+            const elapsed=digits(value,size,54,y,white);
+            mask('stopS',elapsed+4,y+11,gray);
+            const track=tone([65,79,95]);
+            const segments=20, step=compact ? 10 : 9;
+            const filled=Math.max(1,Math.ceil(level*segments));
+            for (let i=0;i<segments;i++) {
+                for (let r=0;r<(compact ? 7 : 13);r++) for (let j=0;j<step-2;j++) {
+                    pixel((compact ? 18 : 134)+i*step+j-Math.floor(r/2),(compact ? 39 : 17)+r,
+                        i<filled ? accent : track);
+                }
+            }
+            const gain=meta.phase===2, ml=meta.ml;
+            let x=compact ? 121 : 324;
+            if (!gain || ml!==null) x+=mask('stopApprox',x,y+7,gray)+2;
+            if (gain) x+=mask('stopPlus',x,y+7,accent)+2;
+            const text=ml!==null ? (ml<100 ? ml.toFixed(1) : String(Math.floor(ml))) :
+                String(meta.delta);
+            x=digits(text,compact || text.length>3 ? 23 : 31,x,y,accent);
+            mask(ml!==null ? 'stopML':'stopS',x+4,y+11,gray);
+            return rgba;
+        }
         mask('FUEL',10,compact ? 10:8,white);
         const n=compact ? 18 : meta.mean===null ? 22 : 16, step=compact ? 9 : 8;
         const count=level>0 ? Math.min(n,Math.max(1,Math.round(level*n))) : 0;

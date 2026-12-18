@@ -10,7 +10,7 @@
         "ID7"
       ],
       "title": "Smart Cluster X7",
-      "description": "Шкала M Performance с чтением расхода из DDE при включении и средним по БК. Тест для iDrive 7.",
+      "description": "Таймер Start/Stop и оценка экономии по замерам холостого хода. Тест для iDrive 7.",
       "uninstallable": true
     }
   ]

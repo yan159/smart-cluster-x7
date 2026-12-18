@@ -1,7 +1,7 @@
 {
   "name": "yan_smart_cluster",
-  "version": "1.8.0",
-  "description": "Шкала M Performance с чтением расхода из DDE при включении и средним по БК. Тест для iDrive 7.",
+  "version": "1.9.0",
+  "description": "Таймер Start/Stop и оценка экономии по замерам холостого хода. Тест для iDrive 7.",
   "main": "javascript/runner.js",
   "oapAppSettings": {
     "maxDiskUsage": 5242880,

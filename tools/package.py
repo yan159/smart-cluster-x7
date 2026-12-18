@@ -15,7 +15,7 @@ session = app/'src/session.js'
 code, n = re.subn(r"const version = '[0-9.]+';",f"const version = '{version}';",session.read_text())
 assert n == 1
 session.write_text(code)
-description = 'Шкала M Performance с чтением расхода из DDE при включении и средним по БК. Тест для iDrive 7.'
+description = 'Таймер Start/Stop и оценка экономии по замерам холостого хода. Тест для iDrive 7.'
 rows = [
     ('master','Включить Smart Cluster'), ('status','Загрузка Smart Cluster ' + version),
     ('park','Подождите запуска меню'),
@@ -23,6 +23,8 @@ rows = [
     ('archive','История в P'), ('health','Проверка данных в P'),
     ('fuelBar','Шкала расхода'), ('barPosition','Позиция шкалы'), ('barCounter','Средний на шкале'),
     ('flowInfo','Мгновенный расход'),
+    ('stopTimer','Таймер Start/Stop'), ('stopInfo','Состояние MSA'),
+    ('stopStats','Автостопы'), ('stopBalance','Баланс за поездку'),
     ('layout','Расположение'), ('temperatures','Температуры'),
     ('oil','Масло двигателя'), ('coolant','Антифриз'), ('atf','Масло АКПП'),
     ('warmInfo','Оценка прогрева'),
@@ -42,7 +44,7 @@ rows = [
 ]
 
 
-labels = ['flowInfo','status','park','saved','warmInfo','peaks','driving','gPeaks','engineInfo','motorTime','dpfInfo','dpfDistance']
+labels = ['stopInfo','stopStats','stopBalance','flowInfo','status','park','saved','warmInfo','peaks','driving','gPeaks','engineInfo','motorTime','dpfInfo','dpfDistance']
 main = app/'src/main.js'
 code, count = re.subn(r'const keys = .*?;', 'const keys = '+repr([key for key, _ in rows])+';', main.read_text(), flags=re.S)
 assert count == 1
@@ -63,7 +65,7 @@ for f in (app/'mgu-app.json',package/'package.json',package/'npm-shrinkwrap.json
     obj = read(f)
     obj.get('application',obj)['version'] = version
     if f.name == 'mgu-app.json':
-        obj['modules'] = ['src/'+k+'.js' for k in ['main','session','model','health','trip','history','appearance','profile','signals','consumption','render','strip','art']]
+        obj['modules'] = ['src/'+k+'.js' for k in ['main','session','model','health','trip','history','appearance','profile','signals','consumption','autostop','render','strip','art']]
     if f.name == 'package.json':
         obj['description'] = description
         obj['mguAppStartType'] = 'autostart'

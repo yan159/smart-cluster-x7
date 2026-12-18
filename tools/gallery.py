@@ -53,7 +53,7 @@ map=map.resize((1088,480),Image.Resampling.LANCZOS)
 im=Image.new('RGB',(1296,1518),'#0a131e')
 d=ImageDraw.Draw(im)
 d.text((38,29),'Smart Cluster X7',font=font(38,True),fill='#f3f9ff')
-d.text((1258,43),'iDrive 7    /    1.8.0',anchor='ra',font=font(19),fill='#88cdea')
+d.text((1258,43),'iDrive 7    /    1.9.0',anchor='ra',font=font(19),fill='#88cdea')
 for i,view in enumerate(views):
  layer=map.copy() if i else Image.new('RGBA',(1088,480),'#111d2a')
  for x,y,w,h,iw,ih,content in view:
@@ -67,3 +67,35 @@ for i,view in enumerate(views):
  im.paste(layer,(x,y),mask)
 d.text((38,1483),'Фрагменты карты для примера. Показания условные.',font=font(16),fill='#98adc2')
 im.save('docs/preview.png')
+
+# Render every strip directly from the same code and glyphs as the ID7 package.
+stop_js="""
+const {card}=require('./apps/yan_smart_cluster/src/autostop.js');
+const strip=require('./apps/yan_smart_cluster/src/strip.js');
+const cases=[[1,'bottom'],[6,'top'],[18,'bottom'],[18,'right']];
+console.log(JSON.stringify(cases.map(([sec,barPosition],i)=>{
+    const item=card(sec*1000,i===3 ? null : .9,{barPosition},false);
+    const b=strip.layout([item],'map')[0];
+    return [b.x,b.y,b.w,b.h,strip.draw(b.items,b.w,b.h).toString('base64')];
+})));
+"""
+frames=json.loads(subprocess.check_output(['node','-e',stop_js]))
+demo=Image.new('RGB',(1296,742),'#0a131e')
+d=ImageDraw.Draw(demo)
+d.text((38,26),'Smart Cluster X7   /   Start/Stop',font=font(34,True),fill='#f3f9ff')
+d.text((1258,38),'iDrive 7    /    1.9.0',anchor='ra',font=font(19),fill='#88cdea')
+for i,(x,y,w,h,raw) in enumerate(frames):
+ layer=map.copy()
+ layer.alpha_composite(Image.frombytes('RGBA',(w,h),base64.b64decode(raw)),(x,y))
+ top=0 if i==1 else 228
+ layer=layer.crop((244,top,844,top+200))
+ dx=38+(i%2)*620
+ dy=132+(i//2)*284
+ d.text((dx,dy-36),['1 с   /   Короткая остановка','6 с   /   Еще около 4 с до зеленой зоны',
+    '18 с   /   При холостом ходе 0,9 л/ч','18 с   /   Без замера расхода'][i],font=font(21,True),fill='#d7e6f5')
+ mask=Image.new('L',layer.size,0)
+ ImageDraw.Draw(mask).rounded_rectangle((0,0,599,199),radius=16,fill=255)
+ demo.paste(layer,(dx,dy),mask)
+d.text((38,653),'Слева показано время автостопа. Справа после 10 с видна оценка экономии или время сверх порога.',font=font(20),fill='#c4d7e9')
+d.text((38,692),'Пример на условной карте. Порог 10 с выбран для теста. Фактическая экономия зависит от условий.',font=font(17),fill='#98adc2')
+demo.save('docs/start-stop.png')

@@ -95,7 +95,10 @@ class Readings {
         const tr = raw('statusActualValueTorque2','actualValueTorqueCrankshaft',4095);
         const torque = tr === null || tr < 2047 ? null : (tr - 2047) / 2;
         const rpm = raw('statusEngineSpeed2','actualValueRPMEngineCrankshaft',65535);
-        const engineRpm = rpm !== null && rpm <= 32000 ? Math.round(rpm/4) : null;
+        const engineRpm = rpm !== null && rpm <= 32000 ? (rpm===0 ? 0 : Math.max(1,Math.round(rpm/4))) : null;
+        const msaValue=(get('statusPushButtonMSA2') || {}).statusFunctionMSA;
+        const msa=[1,'MSA_AKTIVIERT'].includes(msaValue) ? true :
+            [0,'MSA_DEAKTIVIERT'].includes(msaValue) ? false : null;
         const skew = Math.abs(at('statusEngineSpeed2')-at('statusActualValueTorque2'));
         const power = torque === null || !rpm || rpm > 32000 || skew > 800 ? null : torque * rpm / 4 / 9549.297;
         const trip = get('statusBordcomputerAverage') || {};
@@ -121,14 +124,14 @@ class Readings {
                 night: at('statusDayNightChangeOver'), gear: Math.max(at('DataPowerTrain2'),at('statusGearboxDrive')),
                 kmh: at('statusCarSpeed2'), range: at('statusRangeTankStatus'),
                 trip: at('statusBordcomputerAverage'), mode: at('statusFESVehicleDynamicSwitchHMI'),
-                rpm:at('statusEngineSpeed2'),
+                rpm:at('statusEngineSpeed2'), msa:at('statusPushButtonMSA2'),
                 gearNumber:at(current >= 1 && current <= 8 ? 'statusGearboxDrive' : 'DataPowerTrain2'),
                 torque: at('statusActualValueTorque2'),
                 power: Math.min(at('statusActualValueTorque2'),at('statusEngineSpeed2')),
                 boost: Math.min(at('statusSwitchDriveDynamicSport2'),at('statusNewCurrentUnitsStatusExt')) },
             sport, hasMode, hasLight, power, torque, boost, night, avg, avg2, fuel, fuel2, range, tank,
             ready: park && kmh === 0,
-            gear, gearNumber, rpm:engineRpm, odometer, now,
+            gear, gearNumber, msa, rpm:engineRpm, odometer, now,
             kmh,
             oil: temperature(temp.temperatureEngineOilDrive),
             coolant: temperature(temp.temperatureEngineDrive),
@@ -142,7 +145,7 @@ function closeProxy(p) {
     Promise.resolve().then(() => p.shutdown()).catch(() => {});
 }
 
-function watch(builders, receive, initialDelay) {
+function watch(builders, receive, initialDelay, rows) {
     let closed = false;
     const proxies = new Set();
     const retries = new Set();
@@ -220,7 +223,7 @@ function watch(builders, receive, initialDelay) {
             try { observe(p[name],name); } catch (_) { /* optional field unavailable */ }
         });
     }
-    subscriptions.forEach(row => setImmediate(() => connect(row,0)));
+    (rows || subscriptions).forEach(row => setImmediate(() => connect(row,0)));
     return () => {
         if (closed) return;
         closed = true;
@@ -233,4 +236,8 @@ function watch(builders, receive, initialDelay) {
     };
 }
 
-module.exports = { Readings, watch, clock };
+function watchMsa(builders, receive) {
+    return watch(builders,receive,0,[['infotainment.vehicle.CDS2','statusPushButtonMSA2']]);
+}
+
+module.exports = { Readings, watch, watchMsa, clock };
