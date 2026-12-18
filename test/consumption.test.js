@@ -33,12 +33,12 @@ function fixture() {
 test('DDE reads only fuel, once per second, rejecting old, multi-value or unrelated responses',async()=>{
     const h=fixture();
     await h.step(0);await h.step(1);
-    assert.deepEqual(h.sent,[[1,18,34,86,86]]);
-    h.reply(0x62,0x56,0x55,0,1);
-    h.reply(0x62,0x56,0x56,0,1,2);
-    h.recv({udsResponse:[0,0,0,0,0,0,0x13,0,0,0x62,86,86,1,23]});
+    assert.deepEqual(h.sent,[[1,18,34,68,86]]);
+    h.reply(0x62,0x56,0x56,0,1);
+    h.reply(0x62,0x44,0x56,0,1,2);
+    h.recv({udsResponse:[0,0,0,0,0,0,0x13,0,0,0x62,68,86,0,24]});
     assert.equal(h.m.rate(h.data(),0),null);
-    h.reply(0x62,86,86,1,23);
+    h.reply(0x62,68,86,0,24);
     assert.equal(h.m.rate(h.data(),0).toFixed(1),'1.2');
     assert.equal(h.m.rate(h.data(),2),null);
     await h.step(1000);assert.equal(h.sent.length,1);
@@ -69,7 +69,7 @@ test('Disabled, no RPM, stale or stopped engine, late connect, queued call and s
     await tick();assert.equal(h.open,0);
     h.m.update(h.data(),true);h.m.stop();await tick();assert.equal(h.open,0);
     await h.step(1);h.m.update(h.data(),true);h.m.stop();await tick();assert.equal(h.sent.length,0);
-    await h.step(2);await h.step(3);await h.step(4,false);h.reply(98,86,86,0,80);
+    await h.step(2);await h.step(3);await h.step(4,false);h.reply(98,68,86,0,80);
     assert.equal(h.m.rate(h.data(),0),null);assert.equal(h.open,h.closed);
 });
 
@@ -78,7 +78,7 @@ test('Busy transport and unresolved calls are never retried in a burst',async()=
     h.verdict={TasuErrorEnum:'BUSY'};
     await h.step(0);await h.step(1);await h.step(9999);assert.equal(h.open,1);
     h.verdict=new Promise(()=>{});
-    await h.step(10002);await h.step(10003);h.reply(98,86,86,1,23);
+    await h.step(10002);await h.step(10003);h.reply(98,68,86,0,24);
     await h.step(11004);assert.equal(h.m.rate(h.data(),0),null);
     await h.step(12004);assert.equal(h.sent.length,2);
     assert.equal(h.open,h.closed);
@@ -106,8 +106,8 @@ test('All four positions fit Sport Pro, custom slots and all sizes without cover
             const boxes=strip.layout(appearance.decorate(rows,p,true),'map');
             assert.equal(boxes.length,5);
             for (const b of boxes) {
-                assert.ok(b.x>=284 && b.x+b.w<=804 && b.y>=24 && b.y+b.h<=390);
-                for (const other of boxes.concat({x:522,y:281,w:43,h:44})) if (b!==other) {
+                assert.ok(b.x>=284 && b.x+b.w<=804 && b.y>=24 && b.y+b.h<=(b.items[0][0]==='FLOW' && barPosition==='bottom' ? 446 : 390));
+                for (const other of boxes.concat({x:516,y:281,w:56,h:111})) if (b!==other) {
                     assert.ok(b.x+b.w<=other.x || other.x+other.w<=b.x || b.y+b.h<=other.y || other.y+other.h<=b.y);
                 }
             }
@@ -146,8 +146,11 @@ test('Bar follows the parked replacement and Waze but never holds BMW, never req
     s.press('barCounter');s.press('barPosition');
     assert.equal(read('map')[1][6].mean,'11.7');assert.equal(read('map')[1][5],'top');
     shown('map');s.check();await tick();s.check();await tick();
-    h.reply(98,86,86,1,23);
+    h.reply(98,68,86,0,24);
     assert.equal(read('map')[1][1],'1.2');
+    s.check();
+    assert.match(view.flowInfo,/1.2 л.ч +DDE 4456/);
+    assert.match(view.flowTest,/4456 OK/);
     s.press('fuelBar');await tick();assert.equal(h.open,h.closed);
     assert.equal(view.flowInfo,'Мгновенный расход    Выкл');
     s.press('fuelBar');send('statusGearboxDrive',{statusActualStageDrive:'D'});
@@ -164,7 +167,7 @@ test('One simulated hour at 5 checks per second stays within 3600 reads. No read
     await h.step(0);
     for(let t=200;t<=3600000;t+=200) {
         await h.step(t);
-        if(h.m.pending) h.reply(98,86,86,1,23);
+        if(h.m.pending) h.reply(98,68,86,0,24);
     }
     assert.equal(h.sent.length,3600);
     assert.ok(h.sent.every(([at],i)=>!i || at-h.sent[i-1][0]>=1000));
@@ -181,8 +184,81 @@ test('After repeated failures the reader waits a minute and ignores old connecti
     const old=h.recv;
     h.verdict=0;
     await h.step(83000);await h.step(83001);assert.equal(h.sent.length,4);
-    old({udsResponse:[0,0,0,0,0,0,18,0,0,98,86,86,1,23]});
+    old({udsResponse:[0,0,0,0,0,0,18,0,0,98,68,86,0,24]});
     assert.equal(h.m.rate(h.data(),0),null);
-    h.reply(98,86,86,1,23);assert.ok(h.m.rate(h.data(),0)>0);
+    h.reply(98,68,86,0,24);assert.ok(h.m.rate(h.data(),0)>0);
     h.m.stop();
+});
+
+test('D83 diesel volume rate uses 0.05 L/h units and speed, independently of BC mean',async()=>{
+    const h=fixture();
+    h.verdict={errorCode:'NO_ERROR'};
+    await h.step(0);await h.step(1);
+    const bytes=[0,0,0,0,0,0,0x12,0,0,0x62,0x44,0x56,0,32];
+    h.recv({errorCode:'0',udsResponse:{data:Object.assign({length:bytes.length},bytes)}});
+    const d={...h.data(),ready:false,gear:'D',kmh:20};
+    const bar=card(d,profile.normalize(),8.1,h.m.rate(d,0));
+    assert.equal(bar[1],'8.0');
+    assert.equal(bar[6].mean,'8.1');
+    assert.match(h.m.report(),/4456 OK/);
+    await h.step(1001);
+    h.reply(98,68,86,0,0);
+    assert.equal(h.m.rate(d,0),null);
+    assert.equal(h.m.rate(h.data(),0),0);
+});
+
+test('DDE 482D fallback after two refusals, signed offset, no unrelated DIDs or negative fuel',async()=>{
+    const h=fixture();
+    await h.step(0);await h.step(1);
+    h.reply(127,34,49);
+    await h.step(1001);h.reply(127,1,17);
+    await h.step(2001);
+    assert.deepEqual(h.sent,[[1,18,34,68,86],[1001,18,1,94],[2001,18,34,72,45]]);
+    h.reply(98,68,86,0,20);
+    assert.equal(h.m.rate(h.data(),0),null);
+    h.reply(98,72,45,128,1);
+    assert.equal(h.m.rate(h.data(),0),1);
+    assert.equal(h.m.sample.coarse,true);
+    assert.match(h.m.report(),/4456 NRC 31 +5E NRC 11 +482D OK/);
+    await h.step(3001);
+    h.reply(98,72,45,127,254);
+    assert.equal(h.m.rate(h.data(),0),null);
+    assert.match(h.m.report(),/482D диапазон/);
+});
+
+test('All three refusals trigger a minute of silence, then retry from the diesel source',async()=>{
+    const h=fixture();
+    await h.step(0);await h.step(1);h.reply(127,34,49);
+    await h.step(1001);h.reply(127,1,49);
+    await h.step(2001);h.reply(127,34,49);
+    await h.step(62000);assert.equal(h.sent.length,3);
+    await h.step(62001);await h.step(62002);
+    assert.deepEqual(h.sent[3],[62002,18,34,68,86]);
+});
+
+test('A timeout advances after a pause, TASU failures keep the same source and back off',async()=>{
+    const h=fixture();
+    await h.step(0);await h.step(1);await h.step(2001);await h.step(12000);
+    assert.match(h.m.report(),/4456 нет ответа/);
+    assert.equal(h.sent.length,1);
+    await h.step(12001);await h.step(12002);
+    h.recv({errorCode:'APP_REQUEST_TEMPORARILY_NOT_ACCEPTED'});
+    assert.match(h.m.report(),/5E TASU/);
+    await h.step(22002);await h.step(22003);
+    assert.deepEqual(h.sent[2],[22003,18,1,94]);
+    h.reply(65,94,0,20);
+    assert.equal(h.m.rate(h.data(),0),1);
+});
+
+test('The bottom strip starts below the X7 Waze marker with identical timer geometry',()=>{
+    const timer=require('../apps/yan_smart_cluster/src/autostop.js');
+    const expected={bottom:[322,400,444,46],top:[322,24,444,46],left:[284,336,232,54],right:[572,336,232,54]};
+    for (const barPosition of Object.keys(expected)) {
+        const p=profile.normalize({barPosition});
+        for (const row of [card({kmh:20},p,8,1.2),timer.card(4000,null,p,false)]) {
+            const b=strip.layout([row],'map')[0];
+            assert.deepEqual([b.x,b.y,b.w,b.h],expected[barPosition]);
+            assert.ok(b.y+b.h<=480);
+        }
+    }
 });

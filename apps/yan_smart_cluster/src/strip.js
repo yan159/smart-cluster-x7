@@ -15,7 +15,8 @@ function layout(items, view) {
     const position = bar[5];
     const compact = position === 'left' || position === 'right';
     const box = {x:compact ? (position === 'left' ? 284 : 572) : 322,
-        y:compact ? 336 : position === 'top' ? 24 : 342,
+        // The X7 Waze pointer can sit in the former y=342..387 strip.
+        y:compact ? 336 : position === 'top' ? 24 : 400,
         w:compact ? 232 : 444, h:compact ? 54 : 46, items:[bar]};
     const rest = items.filter(i=>i!==bar);
     return (rest.length ? cards(rest,view,position) : []).concat(box);

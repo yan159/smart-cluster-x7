@@ -10,7 +10,7 @@
         "ID7"
       ],
       "title": "Smart Cluster X7",
-      "description": "Таймер Start/Stop и оценка экономии по замерам холостого хода. Тест для iDrive 7.",
+      "description": "Расход дизеля за секунду, проверка источников в P и нижняя шкала под стрелкой Waze. Тест iDrive 7.",
       "uninstallable": true
     }
   ]

@@ -9,7 +9,7 @@ const Model = require('./model.js');
 const health = require('./health.js');
 const history = require('./history.js');
 const appearance = require('./appearance.js');
-const version = '1.9.0';
+const version = '1.9.1';
 
 const labels = { oil: 'Масло двигателя', coolant: 'Антифриз', atf: 'Масло АКПП' };
 const on = flag => flag ? 'Вкл' : 'Выкл';
@@ -289,7 +289,7 @@ class Session {
         this.model.update(data, this.p);
         const tripNow = this.model.trip;
         if (this.stopWatch && this.p.enabled && this.p.stopTimer) {
-            this.timer.update(data,tripNow.departure,this.p.fuelBar ? this.meter.sample : null);
+            this.timer.update(data,tripNow.departure,this.p.fuelBar && this.meter.sample && !this.meter.sample.coarse ? this.meter.sample : null);
         }
         if (!data.ready || (this.pendingMark && (now >= this.pendingMark.until ||
             (this.pendingMark.action === 'dpfSet' && data.odometer !== this.pendingMark.km)))) this.pendingMark = null;
@@ -342,6 +342,8 @@ class Session {
             !data.odometer || data.odometer < mark ? 'нет данных' : (data.odometer-mark)+' км';
         const pending = this.pendingMark && this.pendingMark.action;
         const view = {
+            flowTest:!this.p.fuelBar || !this.stopWatch ? 'Источники расхода    Выкл' :
+                data.ready ? this.meter.report() : 'Источники расхода    проверка в P',
             stopTimer:'Таймер Start/Stop    '+on(this.p.stopTimer),
             stopInfo:!this.stopWatch || !this.p.stopTimer ? 'Оценка окупаемости    3-10 с' :
                 data.msa===null ? 'Start/Stop    нет сигнала MSA' :

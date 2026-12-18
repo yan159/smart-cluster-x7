@@ -141,6 +141,7 @@ async function smoke() {
     cells.barPosition.emit('action');
     await settle();
     assert.ok(values.fuelBar.includes('Вкл'));
+    assert.ok(values.flowTest.includes('4456'));
     assert.ok(values.barCounter.includes('БК 2'));
     assert.ok(values.barPosition.includes('Сверху'));
     assert.strictEqual(count,7); // no engine speed, no diagnostic proxy

@@ -47,25 +47,25 @@ for path in re.findall("'(M [^']+)'",data.split('const mainRoad')[0]):draw(path,
 for road in ['mainRoad','avenue','route']:
  path=re.search('const '+road+" = '([^']+)'",data)[1]
  for w,c in ([(20,'#182838'),(12,'#485f75')] if road!='route' else [(19,'#132437'),(11,'#2999dd'),(4,'#6ed8ff')]):draw(path,w,c)
-for pts,c in [([(545,284),(558,323),(542,315),(525,323)],'#ebf9ff'), ([(545,290),(554,316),(542,310),(531,316)],'#2479ca')]:
+for pts,c in [([(545,342),(558,381),(542,373),(525,381)],'#ebf9ff'), ([(545,348),(554,374),(542,368),(531,374)],'#2479ca')]:
  d.polygon([(x*S,y*S) for x,y in pts],fill=c)
 map=map.resize((1088,480),Image.Resampling.LANCZOS)
-im=Image.new('RGB',(1296,1518),'#0a131e')
+im=Image.new('RGB',(1296,1680),'#0a131e')
 d=ImageDraw.Draw(im)
 d.text((38,29),'Smart Cluster X7',font=font(38,True),fill='#f3f9ff')
-d.text((1258,43),'iDrive 7    /    1.9.0',anchor='ra',font=font(19),fill='#88cdea')
+d.text((1258,43),'iDrive 7    /    1.9.1',anchor='ra',font=font(19),fill='#88cdea')
 for i,view in enumerate(views):
  layer=map.copy() if i else Image.new('RGBA',(1088,480),'#111d2a')
  for x,y,w,h,iw,ih,content in view:
   layer.alpha_composite(Image.frombytes('RGBA',(iw,ih),base64.b64decode(content)).resize((w,h),Image.Resampling.LANCZOS),(x,y))
- layer=layer.crop((244,36,844,444) if not i else (244,0,844,408))
- x=38+(i%2)*620;y=135+(i//2)*462
+ layer=layer.crop((244,0,844,462))
+ x=38+(i%2)*620;y=135+(i//2)*516
  d.text((x,y-32),'0'+str(i+1),font=font(18,True),fill='#65caff' if i not in (2,3) else '#ff867b')
  d.text((x+38,y-34),['Прогрев в P  ·  M Sport','Waze  ·  M Sport','Sport Pro  ·  разгон','Динамика  ·  сверху','Дизель  ·  слева','Дизель  ·  справа'][i],font=font(20,True),fill='#d7e6f5')
  mask=Image.new('L',layer.size,0)
- ImageDraw.Draw(mask).rounded_rectangle((0,0,599,407),radius=18,fill=255)
+ ImageDraw.Draw(mask).rounded_rectangle((0,0,599,461),radius=18,fill=255)
  im.paste(layer,(x,y),mask)
-d.text((38,1483),'Фрагменты карты для примера. Показания условные.',font=font(16),fill='#98adc2')
+d.text((38,1645),'Фрагменты карты для примера. Показания условные.',font=font(16),fill='#98adc2')
 im.save('docs/preview.png')
 
 # Render every strip directly from the same code and glyphs as the ID7 package.
@@ -83,11 +83,11 @@ frames=json.loads(subprocess.check_output(['node','-e',stop_js]))
 demo=Image.new('RGB',(1296,742),'#0a131e')
 d=ImageDraw.Draw(demo)
 d.text((38,26),'Smart Cluster X7   /   Start/Stop',font=font(34,True),fill='#f3f9ff')
-d.text((1258,38),'iDrive 7    /    1.9.0',anchor='ra',font=font(19),fill='#88cdea')
+d.text((1258,38),'iDrive 7    /    1.9.1',anchor='ra',font=font(19),fill='#88cdea')
 for i,(x,y,w,h,raw) in enumerate(frames):
  layer=map.copy()
  layer.alpha_composite(Image.frombytes('RGBA',(w,h),base64.b64decode(raw)),(x,y))
- top=0 if i==1 else 228
+ top=0 if i==1 else 264
  layer=layer.crop((244,top,844,top+200))
  dx=38+(i%2)*620
  dy=132+(i//2)*284

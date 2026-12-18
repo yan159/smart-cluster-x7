@@ -5,8 +5,8 @@ const builders = require('oap-sdk/src/someip/someipBuilders');
 const Session = require('./session.js');
 const { clock } = require('./signals.js');
 
-const labels = ['stopInfo', 'stopStats', 'stopBalance', 'flowInfo', 'status', 'park', 'saved', 'warmInfo', 'peaks', 'driving', 'gPeaks', 'engineInfo', 'motorTime', 'dpfInfo', 'dpfDistance'];
-const keys = ['master', 'status', 'park', 'replaceMap', 'summary', 'archive', 'health', 'fuelBar', 'barPosition', 'barCounter', 'flowInfo', 'stopTimer', 'stopInfo', 'stopStats', 'stopBalance', 'layout', 'temperatures', 'oil', 'coolant', 'atf', 'warmInfo', 'oilLimit', 'coolantLimit', 'atfLimit', 'sport', 'sportView', 'gPeaks', 'boost', 'power', 'torque', 'graph', 'peaks', 'units', 'night', 'base', 'dieselView', 'engineInfo', 'motorTime', 'dpfInfo', 'dpfDistance', 'dpfSet', 'dpfClear', 'city', 'cityCounter', 'speedSource', 'avg', 'fuel', 'highway', 'highwayFuel', 'range', 'tank', 'switching', 'endurance', 'rest', 'driving', 'editLook', 'theme', 'size', 'opacity', 'widget', 'position', 'resetLook', 'keepTrips', 'erase', 'saved', 'reset'];
+const labels = ['flowTest', 'stopInfo', 'stopStats', 'stopBalance', 'flowInfo', 'status', 'park', 'saved', 'warmInfo', 'peaks', 'driving', 'gPeaks', 'engineInfo', 'motorTime', 'dpfInfo', 'dpfDistance'];
+const keys = ['master', 'status', 'park', 'replaceMap', 'summary', 'archive', 'health', 'fuelBar', 'barPosition', 'barCounter', 'flowInfo', 'flowTest', 'stopTimer', 'stopInfo', 'stopStats', 'stopBalance', 'layout', 'temperatures', 'oil', 'coolant', 'atf', 'warmInfo', 'oilLimit', 'coolantLimit', 'atfLimit', 'sport', 'sportView', 'gPeaks', 'boost', 'power', 'torque', 'graph', 'peaks', 'units', 'night', 'base', 'dieselView', 'engineInfo', 'motorTime', 'dpfInfo', 'dpfDistance', 'dpfSet', 'dpfClear', 'city', 'cityCounter', 'speedSource', 'avg', 'fuel', 'highway', 'highwayFuel', 'range', 'tank', 'switching', 'endurance', 'rest', 'driving', 'editLook', 'theme', 'size', 'opacity', 'widget', 'position', 'resetLook', 'keepTrips', 'erase', 'saved', 'reset'];
 function yes(v) { return v === true || v === 1 || v === 'true' || v === '1'; }
 
 class SmartCluster extends OnlineApp {
