@@ -5,9 +5,10 @@ const fs = require('fs');
 const path = require('path');
 
 const limits = { oil: 80, coolant: 85, atf: 60 };
-const defaults = { keepTrips:false, replaceMap: false, city: false, highway: false, switching: false, avg: true, fuel: true, range: true, tank: false,
+const defaults = { fuelBar:false, keepTrips:false, replaceMap: false, city: false, highway: false, switching: false, avg: true, fuel: true, range: true, tank: false,
     enabled: false, sport: true, graph: true, endurance:true, boost: true, power: true, torque: true, night: true, oil: true, coolant: true, atf: true };
-const choices = { sportView:['standard','pro','dynamics'], dieselView:['engine','turbo','fuel'],
+const choices = { barPosition:['bottom','top','left','right'], barCounter:['bc1','bc2','off'],
+    sportView:['standard','pro','dynamics'], dieselView:['engine','turbo','fuel'],
     cityCounter: ['bc1','bc2'], highwayFuel: ['off','bc1','bc2'],
     speedSource: ['bc','drive'], temperatures: ['always','warmup','off'], rest:['off','120','90','60'], base: ['map','city','highway','travel','diesel'], units: ['kW','PS'], layout: ['top','left','corners'] };
 

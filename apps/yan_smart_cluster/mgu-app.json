@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "yan_smart_cluster",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "tree": "package",
   "modules": [
     "src/main.js",
@@ -13,6 +13,7 @@
     "src/appearance.js",
     "src/profile.js",
     "src/signals.js",
+    "src/consumption.js",
     "src/render.js",
     "src/strip.js",
     "src/art.js"

@@ -132,6 +132,16 @@ async function smoke() {
     assert.ok(values.oil.includes('45 °C'));
     assert.ok(values.coolant.includes('69 °C'));
     assert.ok(values.atf.includes('ждем изменения'));
+    assert.ok(values.fuelBar.includes('Выкл'));
+    assert.ok(values.barPosition.includes('Снизу'));
+    cells.fuelBar.emit('action');
+    cells.barCounter.emit('action');
+    cells.barPosition.emit('action');
+    await settle();
+    assert.ok(values.fuelBar.includes('Вкл'));
+    assert.ok(values.barCounter.includes('БК 2'));
+    assert.ok(values.barPosition.includes('Сверху'));
+    assert.strictEqual(count,7); // no engine speed, no diagnostic proxy
     assert.ok(values.replaceMap.includes('Выкл'));
     cells.replaceMap.emit('action');
     await settle();
@@ -166,6 +176,9 @@ async function smoke() {
     await settle();
     assert.strictEqual(opened,null);
     assert.strictEqual(app.x7.p.replaceMap,true);
+    assert.strictEqual(app.x7.p.fuelBar,true);
+    assert.strictEqual(app.x7.p.barPosition,'top');
+    assert.strictEqual(app.x7.p.barCounter,'bc2');
     assert.strictEqual(app.x7.p.comfortLook.size,172);
     assert.strictEqual(app.x7.p.comfortLook.positions.OIL,1);
     assert.strictEqual(app.x7.p.sportLook.size,148);

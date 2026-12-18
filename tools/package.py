@@ -15,12 +15,14 @@ session = app/'src/session.js'
 code, n = re.subn(r"const version = '[0-9.]+';",f"const version = '{version}';",session.read_text())
 assert n == 1
 session.write_text(code)
-description = 'M Sport, Sport Pro, продольное ускорение и дизельный монитор. Тест для iDrive 7.'
+description = 'Шкала M Performance с чтением расхода из DDE при включении и средним по БК. Тест для iDrive 7.'
 rows = [
     ('master','Включить Smart Cluster'), ('status','Загрузка Smart Cluster ' + version),
     ('park','Подождите запуска меню'),
     ('replaceMap','Заменять карту BMW при прогреве'), ('summary','Сводка поездки в D'),
     ('archive','История в P'), ('health','Проверка данных в P'),
+    ('fuelBar','Шкала расхода'), ('barPosition','Позиция шкалы'), ('barCounter','Средний на шкале'),
+    ('flowInfo','Мгновенный расход'),
     ('layout','Расположение'), ('temperatures','Температуры'),
     ('oil','Масло двигателя'), ('coolant','Антифриз'), ('atf','Масло АКПП'),
     ('warmInfo','Оценка прогрева'),
@@ -40,7 +42,7 @@ rows = [
 ]
 
 
-labels = ['status','park','saved','warmInfo','peaks','driving','gPeaks','engineInfo','motorTime','dpfInfo','dpfDistance']
+labels = ['flowInfo','status','park','saved','warmInfo','peaks','driving','gPeaks','engineInfo','motorTime','dpfInfo','dpfDistance']
 main = app/'src/main.js'
 code, count = re.subn(r'const keys = .*?;', 'const keys = '+repr([key for key, _ in rows])+';', main.read_text(), flags=re.S)
 assert count == 1
@@ -61,7 +63,7 @@ for f in (app/'mgu-app.json',package/'package.json',package/'npm-shrinkwrap.json
     obj = read(f)
     obj.get('application',obj)['version'] = version
     if f.name == 'mgu-app.json':
-        obj['modules'] = ['src/'+k+'.js' for k in ['main','session','model','health','trip','history','appearance','profile','signals','render','strip','art']]
+        obj['modules'] = ['src/'+k+'.js' for k in ['main','session','model','health','trip','history','appearance','profile','signals','consumption','render','strip','art']]
     if f.name == 'package.json':
         obj['description'] = description
         obj['mguAppStartType'] = 'autostart'

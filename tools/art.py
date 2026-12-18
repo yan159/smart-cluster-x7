@@ -151,6 +151,19 @@ def wedge(key,w,h):
     save(key,img)
 
 
+wedge('flowWide',444,46)
+wedge('flowCompact',232,54)
+caption('per100','L/100 km',16)
+caption('hourly','L/h',16)
+caption('mean','Ø',21)
+for size in (23,31):
+    f=ImageFont.truetype(sys.argv[1],size*S)
+    for ch in '0123456789.-':
+        w=math.ceil(f.getlength(ch)/S)+5
+        img=Image.new('L',(w*S,36*S))
+        ImageDraw.Draw(img).text((2*S,28*S),ch,font=f,anchor='ls',fill=255)
+        img=img.transform(img.size,Image.Transform.AFFINE,(1,.17,-3*S,0,1,0),Image.Resampling.BICUBIC)
+        save(str(size)+ch,img)
 wedge('mCard',144,40)
 wedge('mBig',190,118)
 card('card',144,40)

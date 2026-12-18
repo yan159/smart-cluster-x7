@@ -10,6 +10,18 @@ function rows(data, enabled) {
 }
 
 function layout(items, view) {
+    const bar = items.find(i=>i[0] === 'FLOW');
+    if (!bar) return cards(items,view);
+    const position = bar[5];
+    const compact = position === 'left' || position === 'right';
+    const box = {x:compact ? (position === 'left' ? 284 : 572) : 322,
+        y:compact ? 336 : position === 'top' ? 24 : 342,
+        w:compact ? 232 : 444, h:compact ? 54 : 46, items:[bar]};
+    const rest = items.filter(i=>i!==bar);
+    return (rest.length ? cards(rest,view,position) : []).concat(box);
+}
+
+function cards(items,view,position) {
     if (view === 'center') {
         const w = 200 * items.length;
         return [{ x:(1088-w)/2, y:180, w, h:120, items }];
@@ -19,11 +31,12 @@ function layout(items, view) {
     const h = Math.round(42*w/148);
     const full = w * 3, x = (1088-full)/2;
     const custom = items.some(item=>item[7] && item[7].slot);
-    if (!custom && mode === 'top' && items.length <= 3) return [{ x, y:24, w:full, h, iw:444, ih:42, items }];
+    if (position !== 'top' && !custom && mode === 'top' && items.length <= 3) return [{ x, y:24, w:full, h, iw:444, ih:42, items }];
     const anchors = [null,[x,24],[x+w,24],[x+2*w,24],[x,338],[x+2*w,338],
         [284,164],[284,164-h-10],[284,164+h+10]];
     const slots = { OIL:0, H2O:1, ATF:2, BOOST:0, POWER:1, TORQUE:2, RPM:0, GEAR:1, LONG:3 };
-    const used = new Set();
+    // Reserve the entire strip. Reflow only cards that would cover it.
+    const used = new Set(({top:[1,2,3],bottom:[4,5],left:[4],right:[5]})[position] || []);
     const selected = items.map(item=>{
         const slot = (item[7] || {}).slot;
         if (!slot || used.has(slot)) return 0;
@@ -33,7 +46,8 @@ function layout(items, view) {
     return items.map((item,i) => {
         const n = item[3] === 'diesel' || slots[item[0]] === undefined ? i : slots[item[0]];
         const pref = (mode === 'left' ? [7,6,8] : mode === 'top' ? [1,2,3,5] : [1,3,5,4])[n];
-        const slot = selected[i] || [pref,1,3,5,2,4,6].find(id=>!used.has(id));
+        const alternatives = position === 'top' ? [4,5,6,7,8] : [1,3,5,2,4,6,7,8];
+        const slot = selected[i] || [pref].concat(alternatives).find(id=>id && !used.has(id));
         used.add(slot);
         const xy = anchors[slot];
         return { x:xy[0], y:xy[1], w, h, iw:148, ih:42, items:[item] };
@@ -42,12 +56,13 @@ function layout(items, view) {
 
 function draw(items, size, boxHeight) {
     const large = boxHeight === 120;
-    const height = large ? 120 : 42;
+    const flow = items[0][0] === 'FLOW';
+    const height = flow ? boxHeight : large ? 120 : 42;
     const step = large ? 200 : 148;
     const width = size || 444;
     const look = items[0][7] || { theme:'BMW M',opacity:100 };
-    const mStyle = look.theme === 'M Sport';
-    const minimal = look.theme === 'Minimal', motorsport = look.theme === 'BMW M';
+    const mStyle = flow || look.theme === 'M Sport';
+    const minimal = !flow && look.theme === 'Minimal', motorsport = !flow && look.theme === 'BMW M';
     const rgba = Buffer.alloc(width * height * 4);
     function mask(key, x, y, ink) {
         const [start, w, h] = index[key];
@@ -84,6 +99,50 @@ function draw(items, size, boxHeight) {
             }
         }
         return w;
+    }
+
+    if (flow) {
+        const [,value,level,,night,,meta] = items[0];
+        const compact = width === 232;
+        const tone = rgb=>night ? rgb.map(n=>Math.round(n*.62)) : rgb;
+        const white=tone([248,251,255]), gray=tone([203,219,235]);
+        const band = [[35,214,255],[45,92,234],[253,52,68]].map(tone);
+        function pixel(x,y,c) {
+            const off=(y*width+x)*4;
+            rgba.set(c,off);
+            rgba[off+3]=255;
+        }
+        function digits(label,size,x,y,color) {
+            for (const letter of label) x+=mask(size+letter,x,y,color)-5;
+            return x;
+        }
+        mask(compact ? 'flowCompact':'flowWide',0,0);
+        for (let r=0;r<4;r++) for (let i=0;i<21;i++) pixel(21+i-r,r,band[Math.floor(i/7)]);
+        mask('FUEL',10,compact ? 10:8,white);
+        const n=compact ? 18 : meta.mean===null ? 22 : 16, step=compact ? 9 : 8;
+        const count=level>0 ? Math.min(n,Math.max(1,Math.round(level*n))) : 0;
+        const track=tone([59,76,94]);
+        for (let i=0;i<n;i++) {
+            const color=i>=count ? track : i===count-1 && count>1 ? band[2] :
+                band[0].map((v,k)=>Math.round(v+(band[1][k]-v)*i/n));
+            for (let r=0;r<(compact ? 7:13);r++) for (let j=0;j<step-2;j++) {
+                pixel((compact ? 40:52)+i*step+j-Math.floor(r/2),(compact ? 39:17)+r,color);
+            }
+        }
+        const baseline=compact ? 2 : 5;
+        const primary=compact ? (meta.mean===null ? 31 : 23) : 31;
+        const start=compact ? (meta.mean===null ? 68 : 41) : (meta.mean===null ? 242 : 196);
+        const x=digits(value,primary,start,baseline,white);
+        mask(meta.hourly ? 'hourly':'per100',x+5,baseline+12,gray);
+        if (meta.mean!==null) {
+            const divider=compact ? 154 : meta.hourly ? 290 : 337;
+            for (let y=baseline+7;y<=baseline+29;y++) pixel(divider,y,track);
+            let pos=divider+6;
+            pos+=mask('mean',pos,baseline+7,gray)+2;
+            pos=digits(meta.mean,23,pos,baseline,gray);
+            if (meta.hourly && !compact) mask('per100',pos+4,baseline+12,gray);
+        }
+        return rgba;
     }
 
     function drawCard(item, x) {

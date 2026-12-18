@@ -5,8 +5,8 @@ const builders = require('oap-sdk/src/someip/someipBuilders');
 const Session = require('./session.js');
 const { clock } = require('./signals.js');
 
-const labels = ['status', 'park', 'saved', 'warmInfo', 'peaks', 'driving', 'gPeaks', 'engineInfo', 'motorTime', 'dpfInfo', 'dpfDistance'];
-const keys = ['master', 'status', 'park', 'replaceMap', 'summary', 'archive', 'health', 'layout', 'temperatures', 'oil', 'coolant', 'atf', 'warmInfo', 'oilLimit', 'coolantLimit', 'atfLimit', 'sport', 'sportView', 'gPeaks', 'boost', 'power', 'torque', 'graph', 'peaks', 'units', 'night', 'base', 'dieselView', 'engineInfo', 'motorTime', 'dpfInfo', 'dpfDistance', 'dpfSet', 'dpfClear', 'city', 'cityCounter', 'speedSource', 'avg', 'fuel', 'highway', 'highwayFuel', 'range', 'tank', 'switching', 'endurance', 'rest', 'driving', 'editLook', 'theme', 'size', 'opacity', 'widget', 'position', 'resetLook', 'keepTrips', 'erase', 'saved', 'reset'];
+const labels = ['flowInfo', 'status', 'park', 'saved', 'warmInfo', 'peaks', 'driving', 'gPeaks', 'engineInfo', 'motorTime', 'dpfInfo', 'dpfDistance'];
+const keys = ['master', 'status', 'park', 'replaceMap', 'summary', 'archive', 'health', 'fuelBar', 'barPosition', 'barCounter', 'flowInfo', 'layout', 'temperatures', 'oil', 'coolant', 'atf', 'warmInfo', 'oilLimit', 'coolantLimit', 'atfLimit', 'sport', 'sportView', 'gPeaks', 'boost', 'power', 'torque', 'graph', 'peaks', 'units', 'night', 'base', 'dieselView', 'engineInfo', 'motorTime', 'dpfInfo', 'dpfDistance', 'dpfSet', 'dpfClear', 'city', 'cityCounter', 'speedSource', 'avg', 'fuel', 'highway', 'highwayFuel', 'range', 'tank', 'switching', 'endurance', 'rest', 'driving', 'editLook', 'theme', 'size', 'opacity', 'widget', 'position', 'resetLook', 'keepTrips', 'erase', 'saved', 'reset'];
 function yes(v) { return v === true || v === 1 || v === 'true' || v === '1'; }
 
 class SmartCluster extends OnlineApp {
@@ -117,6 +117,7 @@ class SmartCluster extends OnlineApp {
     showX7() {
         if (this.endingX7) return;
         this.foregroundX7 = true;
+        this.x7.menuVisible = true;
         if (!this.readyX7 || this.reportedX7) return;
         this.reportedX7 = true;
         // Reporting visibility is best effort. A late rejection cannot hide a newer screen.
@@ -130,6 +131,7 @@ class SmartCluster extends OnlineApp {
 
     hideX7() {
         this.foregroundX7 = false;
+        this.x7.menuVisible = false;
         if (this.reportedX7) {
             this.reportedX7 = false;
             Promise.resolve().then(() => this.unregisterHmiVisible()).catch(() => {});
