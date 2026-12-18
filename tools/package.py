@@ -15,12 +15,12 @@ session = app/'src/session.js'
 code, n = re.subn(r"const version = '[0-9.]+';",f"const version = '{version}';",session.read_text())
 assert n == 1
 session.write_text(code)
-description = 'Расход дизеля за секунду, проверка источников в P и нижняя шкала под стрелкой Waze. Тест iDrive 7.'
+description = 'При переходе в P после движения сводка поездки появляется на карте Waze на 12 секунд. Тест iDrive 7.'
 rows = [
     ('master','Включить Smart Cluster'), ('status','Загрузка Smart Cluster ' + version),
     ('park','Подождите запуска меню'),
     ('replaceMap','Заменять карту BMW при прогреве'), ('summary','Сводка поездки в D'),
-    ('archive','История в P'), ('health','Проверка данных в P'),
+    ('parkReport','Сводка на карте в P'), ('archive','История в P'), ('health','Проверка данных в P'),
     ('fuelBar','Шкала расхода'), ('barPosition','Позиция шкалы'), ('barCounter','Средний на шкале'),
     ('flowInfo','Мгновенный расход'), ('flowTest','Источники расхода'),
     ('stopTimer','Таймер Start/Stop'), ('stopInfo','Состояние MSA'),

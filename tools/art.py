@@ -151,6 +151,13 @@ def wedge(key,w,h):
     save(key,img)
 
 
+wedge('tripPanel',444,126)
+caption('tripTitle','TRIP',21)
+caption('tripPartial','PARTIAL',16)
+caption('tripStop','AUTO STOP',16)
+caption('tripDistance','km',17)
+caption('tripSpeed','km/h',17)
+caption('tripPark','P',20)
 wedge('flowWide',444,46)
 wedge('flowCompact',232,54)
 caption('per100','L/100 km',16)
@@ -163,7 +170,7 @@ caption('stopPlus','+',21)
 caption('stopApprox','~',21)
 for size in (23,31):
     f=ImageFont.truetype(sys.argv[1],size*S)
-    for ch in '0123456789.-':
+    for ch in '0123456789.-:':
         w=math.ceil(f.getlength(ch)/S)+5
         img=Image.new('L',(w*S,36*S))
         ImageDraw.Draw(img).text((2*S,28*S),ch,font=f,anchor='ls',fill=255)

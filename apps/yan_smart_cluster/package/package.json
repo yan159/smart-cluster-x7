@@ -1,7 +1,7 @@
 {
   "name": "yan_smart_cluster",
-  "version": "1.9.1",
-  "description": "Расход дизеля за секунду, проверка источников в P и нижняя шкала под стрелкой Waze. Тест iDrive 7.",
+  "version": "1.9.2",
+  "description": "При переходе в P после движения сводка поездки появляется на карте Waze на 12 секунд. Тест iDrive 7.",
   "main": "javascript/runner.js",
   "oapAppSettings": {
     "maxDiskUsage": 5242880,

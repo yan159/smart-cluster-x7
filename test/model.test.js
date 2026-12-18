@@ -970,3 +970,107 @@ test('Diesel runtime integrates observed RPM intervals only and stops with the m
     h.s.press('master');
     assert.equal(h.s.model.engineTime,0);
 });
+
+test('Automatic P overlay without an open menu or other widgets, once for 12 seconds',t=>{
+    const h=rig(t);
+    assert.equal(h.s.p.parkReport,true);
+    assert.equal(h.s.menuVisible,false);
+    assert.equal(h.opens,0);
+    h.drive('D',36);
+    for (let i=0;i<12;i++) {h.wait(1000);h.drive('D',36);}
+    assert.equal(h.opens,0);
+    h.drive('D',0);
+    assert.equal(h.opens,0);
+    h.drive('P',0);
+    assert.equal(h.opens,1);
+    assert.deepEqual(h.read('center'),[]);
+    assert.deepEqual(h.read('replacement'),[]);
+    assert.equal(h.session.replace(),false);
+    const rows=h.read('map');
+    assert.equal(rows[0][0],'TRIP');
+    assert.deepEqual(rows[0][6],{distance:'0.12',time:'00:12',speed:'36',partial:false,stops:null});
+    h.shown('map');
+    for (let i=0;i<11;i++) {h.wait(1000);h.drive('P',0);}
+    h.wait(999);
+    assert.equal(h.read('map')[0][0],'TRIP');
+    h.wait(1);
+    assert.deepEqual(h.read('map'),[]);
+    h.drive('P',0);
+    assert.equal(h.opens,1);
+    h.s.press('summary');
+    assert.match(h.view.summary,/0.12 км/);
+});
+
+test('Parking after reverse works with the motor running. Leaving P revokes even over a live strip',t=>{
+    const h=rig(t);
+    h.s.press('fuelBar');
+    h.drive('D',25);h.wait(1000);h.drive('D',12);
+    h.drive('R',2);h.wait(100);
+    h.drive('P',2);
+    assert.equal(h.s.reportUntil,0);
+    h.add('statusEngineSpeed2',{actualValueRPMEngineCrankshaft:3000});
+    h.drive('P',0);
+    assert.deepEqual(h.read('map').map(x=>x[0]),['TRIP','FLOW']);
+    const old=h.read;
+    h.drive('D',0);
+    assert.deepEqual(old('map'),[]);
+    assert.deepEqual(h.read('map').map(x=>x[0]),['FLOW']);
+    h.drive('P',0);
+    assert.deepEqual(h.read('map').map(x=>x[0]),['FLOW']);
+});
+
+test('No parked report at startup, at Auto Stop in D, on a stale signal, or with the option off',t=>{
+    const h=rig(t);
+    h.drive('D',0);h.wait(1000);h.drive('D',0);h.drive('P',0);
+    assert.equal(h.opens,0);
+    h.s.press('parkReport');
+    assert.equal(profile.normalize(h.s.p).parkReport,false);
+    h.drive('D',35);h.wait(1000);h.drive('D',0);h.drive('P',0);h.wait(200);
+    assert.equal(h.opens,0);
+    assert.match(h.view.status,/Макс. масло/);
+    h.s.press('parkReport');
+    h.drive('D',35);h.wait(1000);h.drive('D',0);
+    h.add('statusEngineSpeed2',{actualValueRPMEngineCrankshaft:0});
+    assert.equal(h.opens,0);
+    h.drive('P',0);
+    assert.equal(h.read('map')[0][0],'TRIP');
+    h.wait(2500);
+    assert.deepEqual(h.read('map'),[]);
+    h.drive('P',0);
+    assert.equal(h.opens,1);
+});
+
+test('Parked panel renders full, partial, short and long drives, clear of all four fuel positions',()=>{
+    const Trip=require('../apps/yan_smart_cluster/src/trip.js');
+    const strip=require('../apps/yan_smart_cluster/src/strip.js');
+    const fuel=require('../apps/yan_smart_cluster/src/consumption.js');
+    for(const partial of [false,true]) for(const barPosition of ['top','bottom','left','right']) {
+        for(const ms of [1200,2232000,3600000,444444444,31536000000]) {
+            const trip=Object.assign(new Trip(),{km:ms/100000,elapsed:ms,partial,parked:true,recorded:true});
+            const item=trip.parkedCard(partial,{count:1,total:72000});
+            assert.equal(item[6].speed,partial || ms<10000 ? '--' : '36');
+            assert.equal(item[6].stops,'01:12');
+            const [panel,bar]=strip.layout([item,fuel.card({kmh:0},{barPosition},8.0,1)],'map');
+            assert.ok(panel.y+panel.h<=bar.y || bar.y+bar.h<=panel.y);
+            assert.ok(panel.y+panel.h<281 && panel.x+panel.w/2===544);
+            assert.equal(strip.draw(panel.items,panel.w,panel.h).length,444*126*4);
+        }
+    }
+});
+
+test('Two gearbox signals must agree before reporting. Brief disagreement at rest preserves a full trip',t=>{
+    const h=rig(t);
+    h.drive('D',36);
+    for(let i=0;i<11;i++) {h.wait(1000);h.drive('D',36);}
+    h.drive('D',0);
+    h.add('DataPowerTrain2',{statusGearSelectionDrive:5});
+    h.add('statusGearboxDrive',{statusActualStageDrive:'P'});
+    h.wait(80);
+    assert.equal(h.s.reportUntil,0);
+    assert.equal(h.opens,0);
+    h.add('DataPowerTrain2',{statusGearSelectionDrive:3});
+    assert.equal(h.read('map')[0][6].speed,'36');
+    h.add('DataPowerTrain2',{statusGearSelectionDrive:2});
+    assert.deepEqual(h.read('map'),[]);
+    assert.equal(h.s.stopLayer,null);
+});

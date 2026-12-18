@@ -9,7 +9,7 @@ const Model = require('./model.js');
 const health = require('./health.js');
 const history = require('./history.js');
 const appearance = require('./appearance.js');
-const version = '1.9.1';
+const version = '1.9.2';
 
 const labels = { oil: 'Масло двигателя', coolant: 'Антифриз', atf: 'Масло АКПП' };
 const on = flag => flag ? 'Вкл' : 'Выкл';
@@ -98,6 +98,7 @@ class Session {
         if (!this.menuVisible) this.meter.stop();
         this.shown = false;
         this.requested = null;
+        this.parkingLayer = false;
         if (close) close();
     }
 
@@ -219,6 +220,13 @@ class Session {
 
     primary(data, mode) {
         if (!this.stopWatch) return [];
+        // Also request a renderer check when no normal cards are visible.
+        // Only the map overlay can actually receive a trip card.
+        if ((!mode || mode==='map') && this.p.enabled && this.p.parkReport &&
+            data.ready && data.now<this.reportUntil) {
+            const card=this.model.trip.parkedCard(this.p.night && data.night,this.p.stopTimer && this.timer);
+            if (card) return [card];
+        }
         if (mode === 'replacement' || (mode === 'center' && this.p.replaceMap)) {
             if (!this.p.replaceMap || !data.ready) return [];
             // "Always" applies to the video overlay, never extend a BMW map replacement.
@@ -254,7 +262,9 @@ class Session {
                 const t = this.service.now();
                 const data = this.values.read(t);
                 const sport = data.hasMode && data.sport && data.time.mode >= this.model.since;
-                return appearance.decorate(this.items(data,mode),this.p,sport);
+                const items=this.items(data,mode);
+                this.parkingLayer=items.some(item=>item[0]==='TRIP');
+                return appearance.decorate(items,this.p,sport);
             }, fail, mode => {
                 if (this.generation === token) this.shown = mode || 'map';
             }, undefined, {
@@ -296,6 +306,8 @@ class Session {
         if (data.ready && tripNow.km > 0 && !tripNow.recorded) {
             tripNow.recorded = true;
             this.reportUntil = now+12000;
+            // A previous failure in D must not delay the first parking frame.
+            if (this.p.parkReport) this.retryAt=0;
             const end = this.model.finished;
             tripNow.warm = end !== null && end >= tripNow.departure ? end-this.model.started : null;
             if (this.p.keepTrips && this.archive) {
@@ -306,6 +318,8 @@ class Session {
             }
         }
         if (!data.ready) {
+            // Revoke an active parking layer now, even when D has other cards.
+            if (this.parkingLayer) this.stop('');
             this.reportUntil = 0;
             this.eraseUntil = 0;
             this.page = -1;
@@ -328,7 +342,7 @@ class Session {
             else if (!first) status = (now < this.retryAt && this.note) || 'Включено. Нет активных показателей';
             else if (this.shown) {
                 const sportName = {standard:'Sport',pro:'Sport Pro',dynamics:'Динамика'}[this.p.sportView];
-                const scene = first[0]==='FLOW' && first[6].stop ? 'Start/Stop' : ({flow:'Расход',sport:sportName,city:'Город',highway:'Трасса',travel:'Путешествие',diesel:'Дизель'})[first[3]] || 'Температуры';
+                const scene = first[0]==='FLOW' && first[6].stop ? 'Start/Stop' : ({park:'Сводка поездки',flow:'Расход',sport:sportName,city:'Город',highway:'Трасса',travel:'Путешествие',diesel:'Дизель'})[first[3]] || 'Температуры';
                 status = this.shown === 'replacement' ? 'Прогрев вместо карты BMW в P' :
                     this.shown === 'center' ? 'По центру    Температуры' : 'На карте    ' + scene;
             } else status = this.note || 'Ожидание карты';
@@ -374,6 +388,7 @@ class Session {
             park: this.stopWatch ? 'Селектор ' + data.gear + '     Скорость ' + speed + ' км/ч' : 'Для запуска нажмите первую строку',
             replaceMap: 'Заменять карту BMW при прогреве    ' + on(this.p.replaceMap),
             warmInfo: this.model.progress(now,this.p) || 'Оценка прогрева    нет прогноза',
+            parkReport:'Сводка на карте в P    '+on(this.p.parkReport),
             archive: 'История в P    ' + (this.p.keepTrips ? this.logs.length+' из 10' : 'Выкл'),
             keepTrips: 'Сохранять 10 поездок    ' + on(this.p.keepTrips),
             erase: now < this.eraseUntil ? 'Нажмите еще раз для очистки' : 'Очистить историю поездок',

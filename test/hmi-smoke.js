@@ -133,6 +133,7 @@ async function smoke() {
     assert.ok(values.oil.includes('45 °C'));
     assert.ok(values.coolant.includes('69 °C'));
     assert.ok(values.atf.includes('ждем изменения'));
+    assert.ok(values.parkReport.includes('Вкл'));
     assert.ok(values.stopTimer.includes('Выкл'));
     assert.ok(values.fuelBar.includes('Выкл'));
     assert.ok(values.barPosition.includes('Снизу'));

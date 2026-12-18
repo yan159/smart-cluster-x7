@@ -53,7 +53,7 @@ map=map.resize((1088,480),Image.Resampling.LANCZOS)
 im=Image.new('RGB',(1296,1680),'#0a131e')
 d=ImageDraw.Draw(im)
 d.text((38,29),'Smart Cluster X7',font=font(38,True),fill='#f3f9ff')
-d.text((1258,43),'iDrive 7    /    1.9.1',anchor='ra',font=font(19),fill='#88cdea')
+d.text((1258,43),'iDrive 7    /    1.9.2',anchor='ra',font=font(19),fill='#88cdea')
 for i,view in enumerate(views):
  layer=map.copy() if i else Image.new('RGBA',(1088,480),'#111d2a')
  for x,y,w,h,iw,ih,content in view:
@@ -83,7 +83,7 @@ frames=json.loads(subprocess.check_output(['node','-e',stop_js]))
 demo=Image.new('RGB',(1296,742),'#0a131e')
 d=ImageDraw.Draw(demo)
 d.text((38,26),'Smart Cluster X7   /   Start/Stop',font=font(34,True),fill='#f3f9ff')
-d.text((1258,38),'iDrive 7    /    1.9.1',anchor='ra',font=font(19),fill='#88cdea')
+d.text((1258,38),'iDrive 7    /    1.9.2',anchor='ra',font=font(19),fill='#88cdea')
 for i,(x,y,w,h,raw) in enumerate(frames):
  layer=map.copy()
  layer.alpha_composite(Image.frombytes('RGBA',(w,h),base64.b64decode(raw)),(x,y))
@@ -99,3 +99,18 @@ for i,(x,y,w,h,raw) in enumerate(frames):
 d.text((38,653),'Слева показано время автостопа. Справа после 10 с видна оценка экономии или время сверх порога.',font=font(20),fill='#c4d7e9')
 d.text((38,692),'Пример на условной карте. Порог 10 с выбран для теста. Фактическая экономия зависит от условий.',font=font(17),fill='#98adc2')
 demo.save('docs/start-stop.png')
+
+# Parking preview uses the same trip formatter and frame as the map renderer.
+park_js="""
+const Trip=require('./apps/yan_smart_cluster/src/trip.js');
+const strip=require('./apps/yan_smart_cluster/src/strip.js');
+const {card}=require('./apps/yan_smart_cluster/src/consumption.js');
+const trip=Object.assign(new Trip(),{km:24.6,elapsed:2232000,parked:true,recorded:true});
+const items=[trip.parkedCard(false,{count:5,total:72000}),card({kmh:0},{barPosition:'bottom'},8.0,.9)];
+console.log(JSON.stringify(strip.layout(items,'map').map(b=>
+    [b.x,b.y,b.w,b.h,strip.draw(b.items,b.w,b.h).toString('base64')])));
+"""
+layer=map.copy()
+for x,y,w,h,raw in json.loads(subprocess.check_output(['node','-e',park_js])):
+ layer.alpha_composite(Image.frombytes('RGBA',(w,h),base64.b64decode(raw)),(x,y))
+layer.crop((208,0,880,480)).convert('RGB').save('docs/parking.png')

@@ -23,6 +23,7 @@ function layout(items, view) {
 }
 
 function cards(items,view,position) {
+    if (items[0][0]==='TRIP') return [{x:322,y:134,w:444,h:126,items}];
     if (view === 'center') {
         const w = 200 * items.length;
         return [{ x:(1088-w)/2, y:180, w, h:120, items }];
@@ -58,12 +59,13 @@ function cards(items,view,position) {
 function draw(items, size, boxHeight) {
     const large = boxHeight === 120;
     const flow = items[0][0] === 'FLOW';
-    const height = flow ? boxHeight : large ? 120 : 42;
+    const trip = items[0][0] === 'TRIP';
+    const height = trip ? 126 : flow ? boxHeight : large ? 120 : 42;
     const step = large ? 200 : 148;
     const width = size || 444;
     const look = items[0][7] || { theme:'BMW M',opacity:100 };
-    const mStyle = flow || look.theme === 'M Sport';
-    const minimal = !flow && look.theme === 'Minimal', motorsport = !flow && look.theme === 'BMW M';
+    const mStyle = flow || trip || look.theme === 'M Sport';
+    const minimal = !mStyle && look.theme === 'Minimal', motorsport = !mStyle && look.theme === 'BMW M';
     const rgba = Buffer.alloc(width * height * 4);
     function mask(key, x, y, ink) {
         const [start, w, h] = index[key];
@@ -102,7 +104,7 @@ function draw(items, size, boxHeight) {
         return w;
     }
 
-    if (flow) {
+    if (flow || trip) {
         const [,value,level,,night,,meta] = items[0];
         const compact = width === 232;
         const tone = rgb=>night ? rgb.map(n=>Math.round(n*.62)) : rgb;
@@ -116,6 +118,35 @@ function draw(items, size, boxHeight) {
         function digits(label,size,x,y,color) {
             for (const letter of label) x+=mask(size+letter,x,y,color)-5;
             return x;
+        }
+        if (trip) {
+            mask('tripPanel',0,0);
+            const accent=tone([107,208,255]), line=tone([58,78,96]);
+            const measure=(text,size)=>Array.from(text).reduce((sum,c)=>sum+index[size+c][1]-5,0);
+            for (let y=0;y<5;y++) for (let x=0;x<36;x++) pixel(19+x-y,y,band[Math.floor(x/12)]);
+            for (let x=16;x<428;x++) pixel(x,40,line);
+            for (const x of [144,300]) for (let y=53;y<113;y++) pixel(x,y,line);
+            for (let y=11;y<34;y++) for (let x=17;x<40;x++) pixel(x,y,accent);
+            mask('tripPark',23,9,tone([7,22,37]));
+            mask('tripTitle',52,11,white);
+            if (meta.partial) mask('tripPartial',108,15,tone([255,197,89]));
+            if (meta.stops) {
+                const x=424-measure(meta.stops,23);
+                mask('tripStop',x-index.tripStop[1]-9,14,gray);
+                digits(meta.stops,23,x,2,accent);
+            }
+            for (const [cx,icon,text,unit] of [[73,'DIST',meta.distance,'tripDistance'],
+                [222,'TIME',meta.time,null],[370,'SPEED',meta.speed,'tripSpeed']]) {
+                const size=measure(text,31)>125 ? 23 : 31;
+                const prefix=icon==='SPEED' && text!=='--' ? index.mean[1]+4 : 0;
+                const w=prefix+measure(text,size)+(unit ? index[unit][1]+6 : 0);
+                const start=cx-Math.round(w/2);
+                mask(icon,cx-15,47,accent);
+                if (prefix) mask('mean',start,88,gray);
+                const x=digits(text,size,start+prefix,82,white);
+                if (unit) mask(unit,x+6,93,gray);
+            }
+            return rgba;
         }
         mask(compact ? 'flowCompact':'flowWide',0,0);
         for (let r=0;r<4;r++) for (let i=0;i<21;i++) pixel(21+i-r,r,band[Math.floor(i/7)]);

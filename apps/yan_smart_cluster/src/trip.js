@@ -61,6 +61,13 @@ class Trip {
             this.clearAcceleration();
             return;
         }
+        // The two gear notifications can disagree briefly at a standstill.
+        // Wait for them to settle without adding distance or granting P.
+        if (data.gear==='?' && speed===0 && this.previous && this.previous.speed===0 &&
+            data.now>=this.previous.at && data.now-this.previous.at<1000) {
+            this.clearAcceleration();
+            return;
+        }
         if (data.gear !== 'D' || !Number.isFinite(at) || at < 0 ||
             !Number.isFinite(speed) || speed < 0 || speed > 330) {
             if (this.previous && !['R','N'].includes(data.gear)) this.partial = true;
@@ -144,6 +151,22 @@ class Trip {
 
     average() {
         return this.elapsed >= 10000 && this.km > 0 ? Math.round(this.km * 3600000 / this.elapsed) : null;
+    }
+
+    // Summarize only the observed D intervals. BC averages may span other drives.
+    parkedCard(night,stops) {
+        if (!this.parked || !this.recorded || !this.km || !this.elapsed) return null;
+        const clock=ms=>{
+            const seconds=Math.floor(ms/1000);
+            const two=n=>('0'+n).slice(-2);
+            const hours=Math.floor(seconds/3600);
+            return hours>999 ? '--' : (hours ? hours+':' : '')+two(Math.floor(seconds/60)%60)+':'+two(seconds%60);
+        };
+        const speed=this.partial ? null : this.average();
+        const distance=this.km<1 ? this.km.toFixed(2) : this.km.toFixed(this.km<1000 ? 1 : 0);
+        const stats={distance, time:clock(this.elapsed), speed:speed===null ? '--' : String(speed),
+            partial:this.partial, stops:stops && stops.count ? clock(stops.total) : null};
+        return ['TRIP','',null,'park',!!night,'top',stats];
     }
 
     summary() {
