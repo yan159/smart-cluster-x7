@@ -26,7 +26,7 @@ function layout(items,view,position) {
     const w=Math.round(width*h/height);
     return [{x:center ? Math.round((1088-w)/2) : 284,
         y:center ? Math.round((top+bottom-h)/2) : top,
-        w,h,iw:width,ih:height,items}];
+        w,h,iw:width,ih:height,resizeKey:'arcs',items}];
 }
 
 // The same center line defines the two long arms and both halves of the third.

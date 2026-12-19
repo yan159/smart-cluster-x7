@@ -477,3 +477,79 @@ test('Active BMW warnings and directions take priority even during Waze video', 
     assert.ok(render.inspect(map+video+turn));
     assert.equal(render.inspect(map+video+turn.replace('shown','hidden')),'');
 });
+
+test('Comfort style switch with delayed image upload, then all sizes without losing the fuel layer', {timeout:7000}, async t => {
+    const dir=fs.mkdtempSync(path.join(os.tmpdir(),'x7-style-'));
+    const file=path.join(dir,'render.sock');
+    const server=net.createServer();
+    server.listen(file);
+    await once(server,'listening');
+    const sizes=[148,148,148,172,124,148,148];
+    let tick=-1, end, confirmations=0;
+    const result=new Promise(resolve=>{ end=resolve; });
+    const close=render.start(()=>{
+        const theme=tick===0 || tick===6 ? 'M Sport' : 'M Performance';
+        const rows=[['OIL','53°C',53/80],['H2O','56°C',56/85]].map(r=>
+            r.concat(['warm',false,'top',null,{theme,size:sizes[tick],opacity:100,slot:0}]));
+        const fuel=require('../apps/yan_smart_cluster/src/consumption.js');
+        const p=require('../apps/yan_smart_cluster/src/profile.js').normalize({barStyle:'wings'});
+        return rows.concat([fuel.card({kmh:0},p,9.9,1)]);
+    },end,()=>{ confirmations++; },file);
+    const [socket]=await once(server,'connection');
+    t.after(()=>{ close(); socket.destroy(); server.close(); fs.rmSync(dir,{recursive:true,force:true}); });
+    const messages=[], frames=[];
+    let buf=Buffer.alloc(0), arc;
+    const shown=ref=>socket.write(packet({ev:'layer',ref,state:'shown'}));
+    socket.on('data',chunk=>{
+        buf=Buffer.concat([buf,chunk]);
+        while (buf.length>=4 && buf.length>=4+buf.readUInt32LE(0)) {
+            const size=buf.readUInt32LE(0);
+            const body=buf.slice(5,size+4), type=buf[4];
+            buf=buf.slice(size+4);
+            if (type===70) {
+                const ref=body.readUInt32LE(0);
+                frames.push([tick,ref,body.length]);
+                if (tick===1) {
+                    arc=ref;
+                    socket.write(packet({ev:'layer',ref,state:'waiting',reason:'target shown'}));
+                } else shown(ref);
+                continue;
+            }
+            const msg=JSON.parse(body);
+            messages.push(msg);
+            if (msg.op==='hello') socket.write(packet({ev:'hello',proto:1,backend:'id7',targets:'map:1088x480'}));
+            if (msg.op==='status') {
+                tick++;
+                const extra=tick===2 ? 'layer 19 image of yan_smart_cluster on map, overlay z 0: waiting - target shown\n' :
+                    tick===7 ? turn : '';
+                socket.write(packet({ev:'status',text:map+video+extra}));
+                if (tick===2) shown(arc);
+            }
+        }
+    });
+    const why=await result;
+    assert.equal(tick,7,why);
+    assert.match(why,/занята/);
+    const layers=messages.filter(m=>m.op==='layer');
+    assert.equal(layers.length,4);
+    assert.equal(layers[2].ref,arc);
+    assert.deepEqual(messages.filter(m=>m.op==='set').map(m=>[m.ref,m.w,m.h]),
+        [[arc,243,316],[arc,201,261],[arc,234,304]]);
+    assert.deepEqual(messages.filter(m=>m.op==='drop').map(m=>m.ref),[layers[0].ref,arc]);
+    assert.equal(frames.filter(f=>f[1]===layers[1].ref).length,1);
+    assert.equal(frames.filter(f=>f[1]===arc).length,1);
+    assert.ok(confirmations>=3);
+});
+
+test('Pending image grace is limited to our uploads and cannot mask BMW or Waze',()=>{
+    const check=(lines,count)=>render.scene(map+video+lines,false,true,true,false,false,count);
+    const own='layer 19 image of yan_smart_cluster on map, overlay z 0: waiting - target shown\n';
+    assert.equal(check(own,1).mode,'map');
+    assert.equal(check(own.replace('waiting - target shown','stalled'),1).mode,'map');
+    assert.ok(check(own,0).reason);
+    assert.ok(check(own+own,1).reason);
+    assert.ok(check(own.replace('yan_smart_cluster','other'),1).reason);
+    assert.ok(check(own+turn,1).reason);
+    assert.ok(check(own+'slot 0x111 status 2: 0x1000300 class 0 map 1\n',1).reason);
+    assert.ok(check(own+'slot 0x100 status 2: 0x1000300 class 0 map 1\n',1).reason);
+});

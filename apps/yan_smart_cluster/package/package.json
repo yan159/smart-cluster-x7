@@ -1,7 +1,7 @@
 {
   "name": "yan_smart_cluster",
-  "version": "1.10.0",
-  "description": "M Performance для прогрева и Sport, четыре стиля полосы, адаптивный Start/Stop и баланс в P. Только iDrive 7.",
+  "version": "1.10.1",
+  "description": "Исправлено переключение стиля и размера дуг M Performance для прогрева и Sport. Только iDrive 7.",
   "main": "javascript/runner.js",
   "oapAppSettings": {
     "maxDiskUsage": 5242880,

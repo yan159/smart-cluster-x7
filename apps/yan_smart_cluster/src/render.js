@@ -32,7 +32,7 @@ function centered(mode) {
 }
 
 // Idle is a renderer state. The separate slot table tells us if BMW is using the display.
-function scene(text, ownCenter, seenMap, parked, replace, replacing) {
+function scene(text, ownCenter, seenMap, parked, replace, replacing, pendingImages) {
     const lines = String(text).split('\n');
     const targets = lines.filter(l => l.startsWith('target map:'));
     const target = targets.length === 1 &&
@@ -67,6 +67,13 @@ function scene(text, ownCenter, seenMap, parked, replace, replacing) {
             continue;
         }
         if (feeds && /^layer \d+ image of yan_smart_cluster on map, overlay z 0: shown$/.test(l)) continue;
+        // Status uses global layer ids, not client refs. Only tolerate our own
+        // initial upload while a matching acknowledgement deadline is running.
+        if (feeds===1 && pendingImages>0 &&
+            /^layer \d+ image of yan_smart_cluster on map, overlay z 0: (waiting|stalled)( - .*)?$/.test(l)) {
+            pendingImages--;
+            continue;
+        }
         return blocked('Карта занята. Ожидание');
     }
     if (lines.some(l => /^slot 0x111 .* map [12]\b/.test(l))) return blocked('Сообщение BMW');
@@ -147,7 +154,8 @@ function start(getRows, stop, shown, path, session) {
         // A lost video is always cleared first. Reconsider the center on a fresh connection.
         const parked = mode !== 'map' && session && session.parked && session.parked();
         const replace = parked && session.replace && session.replace();
-        const state = scene(text, centered(mode), seenMap, parked, replace, mode === 'replacement');
+        const uploading = mode === 'map' ? Array.from(active.values()).filter(l => !l.confirmed).length : 0;
+        const state = scene(text, centered(mode), seenMap, parked, replace, mode === 'replacement', uploading);
         if (state.seen && mode !== 'map') {
             seenMap = true;
             if (session) session.onMap();
@@ -157,37 +165,53 @@ function start(getRows, stop, shown, path, session) {
         const items = getRows(mode);
         if (closed || !items.length) return fail('Нет свежих данных');
         const boxes = strip.layout(items, centered(mode) ? 'center' : mode);
-        const geometry = b => [mode, b.x, b.y, b.w, b.h].join(',');
+        // Queue changes together. Rendering an arc frame can take longer than
+        // a display tick, so do not leave a dropped or empty layer on screen.
+        socket.cork();
+        try { update(boxes); } finally { socket.uncork(); }
+    }
+    function update(boxes) {
+        const keyFor = b => [mode, b.iw || b.w, b.ih || b.h || strip.height,
+            b.resizeKey || [b.x,b.y,b.w,b.h].join(',')].join(':');
         for (const [ref, l] of active) {
-            if (!boxes.some(b => geometry(b) === l.geometry)) {
+            if (!boxes.some(b => keyFor(b) === l.key)) {
                 clearTimeout(l.ack);
                 active.delete(ref);
                 json({ op:'drop', ref });
             }
         }
         for (const box of boxes) {
-            let l = Array.from(active.values()).find(v => v.geometry === geometry(box));
+            const key = keyFor(box);
+            const rect = {x:box.x,y:box.y,w:box.w,h:box.h || strip.height};
+            let l = Array.from(active.values()).find(v => v.key === key);
             if (!l) {
                 const ref = nextRef++;
-                l = { ref, geometry: geometry(box), confirmed:false, fade:centered(mode) ? 2 : 0 };
+                l = { ref, key, rect, confirmed:false, fade:centered(mode) ? 2 : 0 };
                 active.set(ref,l);
                 json({ op:'layer', ref, target:'map', kind:'image', class:centered(mode) ? 'ambient' : 'overlay',
                     x:box.x, y:box.y, w:box.w, h:box.h || strip.height, iw:box.iw || box.w, ih:box.ih || box.h || strip.height,
                     fps:2, z:0, contend:mode === 'replacement' ? 1 : 0, exclusive:0, yield:1,
                     guide_hold:centered(mode) ? 0 : 1 });
                 l.ack = setTimeout(() => fail('Нет подтверждения показа'),centered(mode) ? 4500 : 2000);
+            } else if (box.resizeKey && Object.keys(rect).some(k => rect[k] !== l.rect[k])) {
+                // The source bitmap stays 234x304 for all three arc sizes.
+                json(Object.assign({op:'set', ref:l.ref},rect));
+                l.rect = rect;
             }
             const fade = l.fade;
             if (fade) l.fade--;
-            const key = fade + JSON.stringify(box.items);
-            if (key === l.previous) continue;
+            // Size and slot only affect placement. The arc texture depends
+            // on measurements, night mode, peaks and the selected opacity.
+            const content = fade + JSON.stringify(box.resizeKey === 'arcs' ?
+                box.items.map(i => [i[0],i[1],i[2],i[4],i[6] && i[6].peak,i[7].opacity]) : box.items);
+            if (content === l.previous) continue;
             const frame = Buffer.alloc(14);
             frame.writeUInt32LE(l.ref, 0);
             frame.writeUInt32LE(++sequence, 4);
             const pixels = strip.draw(box.items,box.iw || box.w,box.ih || box.h);
             if (fade) for (let i=3;i<pixels.length;i+=4) pixels[i] = Math.round(pixels[i]*(1-fade*0.24));
             send(socket, 'F', Buffer.concat([frame,pixels]));
-            l.previous = key;
+            l.previous = content;
         }
     }
     function event(ev) {

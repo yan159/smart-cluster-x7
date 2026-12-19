@@ -15,7 +15,7 @@ session = app/'src/session.js'
 code, n = re.subn(r"const version = '[0-9.]+';",f"const version = '{version}';",session.read_text())
 assert n == 1
 session.write_text(code)
-description = 'M Performance для прогрева и Sport, четыре стиля полосы, адаптивный Start/Stop и баланс в P. Только iDrive 7.'
+description = 'Исправлено переключение стиля и размера дуг M Performance для прогрева и Sport. Только iDrive 7.'
 rows = [
     ('master','Включить Smart Cluster'), ('status','Загрузка Smart Cluster ' + version),
     ('park','Подождите запуска меню'),
